@@ -1008,8 +1008,9 @@ $('#schermo').addEventListener('click', e => {
   if (az === 'play') return A.paused ? A.play() : A.pause()
   if (az === 'prec') return indietro()
   if (az === 'succ') return prossimo()
-  if (az === 'casuale') return $('#pl-casuale').click()
-  if (az === 'loop') return $('#pl-loop').click()
+  // chiamate dirette: un .click() sui tasti del mini-player verrebbe fermato dal suo ascoltatore "apri schermo" sul telefono
+  if (az === 'casuale') return cambiaCasuale()
+  if (az === 'loop') return cambiaLoop()
   if (S.ospite && az === 'commenta') { e.stopPropagation(); return finestraCommento() }  // se no il clic arriva al documento e la chiude
   if (S.ospite && ['cuore', 'altro', 'dettagli'].includes(az)) return  // chi ascolta dal link: solo ascolto
   if (az === 'cuore') return cuore(c.bid)
@@ -1225,14 +1226,16 @@ $('#pl-play').addEventListener('click', () => { if (S.coda[S.i]) A.paused ? A.pl
 function indietro() { S.i > 0 ? vai(S.i - 1) : salta(0) }
 $('#pl-prec').addEventListener('click', indietro)
 $('#pl-succ').addEventListener('click', prossimo)
-$('#pl-loop').addEventListener('click', () => { S.loop = !S.loop; disegnaPlayer() })
-$('#pl-casuale').addEventListener('click', () => {
+function cambiaLoop() { S.loop = !S.loop; disegnaPlayer() }
+function cambiaCasuale() {
   S.casuale = !S.casuale
   S.dopo = S.casuale && S.coda.length > 1 ? aCaso() : null  // il nuovo "prossimo" si prepara subito
   const dopo = S.coda[S.dopo ?? S.i + 1]
   if (dopo) prepara(dopo.vid)
   disegnaPlayer()
-})
+}
+$('#pl-loop').addEventListener('click', cambiaLoop)
+$('#pl-casuale').addEventListener('click', cambiaCasuale)
 $('#pl-muto').addEventListener('click', () => {
   A.muted = !A.muted
   $('#pl-muto').innerHTML = A.muted || !A.volume ? IC.muto : IC.volume
