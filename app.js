@@ -1314,7 +1314,7 @@ function menuProgetto(anchor) {
       ? [{ testo: 'Copia link d’ascolto', az: 'condividi' }, { testo: 'Interrompi condivisione', az: 'revoca', pericolo: true }]
       : [{ testo: 'Condividi link d’ascolto', az: 'condividi' }]),
     // chi ha il link può scaricare i brani: si sceglie progetto per progetto (08/12, Matteo)
-    { testo: p.scaricabile ? 'Non far scaricare dal link' : 'Fai scaricare dal link', az: 'scaricabile' },
+    { testo: p.scaricabile ? 'Blocca il download a chi ascolta' : 'Permetti il download a chi ascolta', az: 'scaricabile' },
     '-',
     { testo: 'Aggiungi brani', az: 'aggiungi' },
     ...(p.ordine_manuale ? [{ testo: 'Ordina in ordine alfabetico', az: 'alfabetico' }] : []),
