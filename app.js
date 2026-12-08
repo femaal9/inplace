@@ -1353,7 +1353,7 @@ function menuBrano(x, y, bid) {
     { testo: 'Elimina brano', az: 'm-elimina', pericolo: true },
   ], { bid })
 }
-const OSPITE_PUO = new Set(['suona', 'chiudi-menu', 'entra', 'scarica-o', 'scarica-tutti'])
+const OSPITE_PUO = new Set(['suona', 'chiudi-menu', 'entra', 'scarica-o', 'scarica-tutti', 'salva-file'])
 document.addEventListener('contextmenu', e => {
   if (S.ospite) return e.preventDefault()  // niente "Salva audio con nome" dal tasto destro
   const r = e.target.closest('.tr')
@@ -1565,21 +1565,50 @@ function ritagliaCover(file, titolo = 'Sistema la copertina') {
 // chi ascolta da un link scarica i file (se il progetto lo permette): l'originale, col nome "TITOLO - V2.wav"
 async function scaricaOspite(brani) {
   if (!S.ospite || !S.lib.progetti[0].scaricabile) return
+  // iPhone: i file si preparano e poi si apre il foglio Condividi di iOS (Salva in File, AirDrop...), 08/12 Matteo.
+  // Il foglio va aperto da un tocco: dopo l'attesa del download Safari non lo permette più, quindi serve il tasto "Salva"
+  if (IOS && navigator.canShare) {
+    const file = []
+    for (const [i, b] of brani.entries()) {
+      const r = rigaCaricamento(`Preparo ${S.info.get(b.id)?.nome || b.titolo}${brani.length > 1 ? ` (${i + 1} di ${brani.length})` : ''}`)
+      try { const { blob, nome } = await fileOspite(b); file.push(new File([blob], nome, { type: TIPI_AUDIO[nome.split('.').pop().toLowerCase()] || blob.type || 'audio/wav' })) } catch (e) { sbaglio(e) }
+      r.fine()
+    }
+    if (!file.length) return
+    if (!navigator.canShare({ files: file })) return avviso('Questo telefono non riesce a salvare i file da qui', true)
+    S.ospite.pronti = file
+    return finestraSalva(file)
+  }
   for (const [i, b] of brani.entries()) {
     const r = rigaCaricamento(`Scarico ${S.info.get(b.id)?.nome || b.titolo}${brani.length > 1 ? ` (${i + 1} di ${brani.length})` : ''}`)
     try {
-      const risp = await fetch(b.url)
-      if (!risp.ok) throw new Error('Non riesco a scaricare ' + b.titolo)
-      const blob = await risp.blob()
-      const ext = (decodeURIComponent(new URL(b.url).pathname).match(/\.[a-z0-9]{2,4}$/i) || ['.wav'])[0]
+      const { blob, nome } = await fileOspite(b)
       const a = document.createElement('a')
       a.href = URL.createObjectURL(blob)
-      a.download = `${b.titolo}${b.etichetta ? ' - ' + b.etichetta : ''}${ext}`.replace(/[\/:*?"<>|]/g, '-')
+      a.download = nome
       a.click()
       setTimeout(() => URL.revokeObjectURL(a.href), 60e3)
     } catch (e) { sbaglio(e) }
     r.fine()
   }
+}
+
+const TIPI_AUDIO = { wav: 'audio/wav', mp3: 'audio/mpeg', aif: 'audio/aiff', aiff: 'audio/aiff', m4a: 'audio/mp4', flac: 'audio/flac' }
+async function fileOspite(b) {
+  const risp = await fetch(b.url)
+  if (!risp.ok) throw new Error('Non riesco a scaricare ' + b.titolo)
+  const ext = (decodeURIComponent(new URL(b.url).pathname).match(/\.[a-z0-9]{2,4}$/i) || ['.wav'])[0]
+  return { blob: await risp.blob(), nome: `${b.titolo}${b.etichetta ? ' - ' + b.etichetta : ''}${ext}`.replace(/[\/:*?"<>|]/g, '-') }
+}
+function finestraSalva(file) {
+  chiudiMenu()
+  const m = document.createElement('div')
+  m.className = 'menu finestra'
+  if (telefono()) { const fondo = document.createElement('div'); fondo.className = 'foglio-fondo'; document.body.append(fondo) }
+  m.innerHTML = `<div class="titoletto">${file.length > 1 ? `${file.length} brani pronti` : 'Brano pronto'}</div>
+    <p>${file.length > 1 ? '' : esc(file[0].name) + '<br>'}Tocca Salva e scegli “Salva in File” (o AirDrop, WhatsApp...).</p>
+    <div class="fila-c"><button class="btn pieno" data-az="salva-file">Salva</button><button class="btn" data-az="chiudi-menu">Chiudi</button></div>`
+  document.body.append(m)
 }
 
 // scaricare l'originale col suo nome ("TITOLO - V2.wav")
@@ -1885,6 +1914,13 @@ document.addEventListener('click', async e => {
         await api('PATCH', `/api/progetti/${pid}`, { scaricabile: on ? 1 : 0 })
         avviso(on ? 'Chi ha il link ora può scaricare i brani' : 'Dal link non si scarica più')
         return ricarica()
+      }
+      case 'salva-file': {  // subito, dentro il tocco: se no iOS rifiuta il foglio Condividi
+        const file = S.ospite && S.ospite.pronti
+        if (!file) return
+        try { await navigator.share({ files: file }); S.ospite.pronti = null }
+        catch (e) { if (e.name !== 'AbortError') sbaglio(e) }
+        return
       }
       case 'scarica-o': return bRiga && scaricaOspite([bRiga])
       case 'scarica-tutti': return scaricaOspite($$('.tl .tr').map(r => S.perBrano.get(+r.dataset.b)).filter(b => b && b.url))  // nell'ordine della lista
