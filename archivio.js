@@ -433,7 +433,7 @@ const ROTTE = {
     Archivio.cambia(l => {
       const x = l.progetti.find(y => y.id === n)
       if (!x) return
-      for (const k of ['titolo', 'artista', 'nota', 'fissato', 'cartella_id', 'sfondo', 'ordine_manuale']) if (k in d) x[k] = d[k]
+      for (const k of ['titolo', 'artista', 'nota', 'fissato', 'cartella_id', 'sfondo', 'ordine_manuale', 'scaricabile']) if (k in d) x[k] = d[k]
       x.modificato = adesso()
     })
   },
@@ -786,7 +786,8 @@ async function aggiornaScheda(pid) {
     const di = p.cover
     Archivio.cambia(lb => { const x = lb.progetti.find(y => y.id === pid); if (x) Object.assign(x, { cover_link: lk.diretto, cover_url: lk.url, cover_di: di }) })
   }
-  const testo = JSON.stringify({ v: 2, t: p.titolo, a: p.artista, s: p.sfondo, c: p.cover ? p.cover_link : null, b: voci })
+  // d: 1 = chi ascolta può scaricare i brani (scelta per progetto, 08/12). Assente se no, così le schede vecchie non cambiano
+  const testo = JSON.stringify({ v: 2, t: p.titolo, a: p.artista, s: p.sfondo, c: p.cover ? p.cover_link : null, b: voci, ...(p.scaricabile ? { d: 1 } : {}) })
   const imp = impronta(testo)
   if (imp === p.condivisione.impronta) return
   await Dbx.carica(p.condivisione.path, new Blob([testo], { type: 'application/json' }), { modo: 'overwrite', autorename: false })

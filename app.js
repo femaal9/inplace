@@ -305,7 +305,7 @@ function libOspite(d) {
     picchi: pc ? [...pc].map(x => +x / 9) : null,
     preferito: 0, versione_id: i + 1000, etichetta: etichetta || '', stato: stato || null, bpm: bpm || null, tonalita: key || null, durata, audio: 1, nver: 1, ncom: 0, url, vr: vr || null }))
   const p = { id: 1, titolo: d.t || 'Progetto', artista: d.a || '', nota: '', cover: d.c ? 'condivisa' : null, coverUrl: d.c, sfondo: d.s || 1,
-    fissato: 0, cartella_id: null, creato: ora, modificato: ora, n_brani: brani.length, senza_audio: 0,
+    fissato: 0, cartella_id: null, creato: ora, modificato: ora, n_brani: brani.length, senza_audio: 0, scaricabile: !!d.d,
     durata: brani.reduce((s, b) => s + (b.durata || 0), 0) }
   return { progetti: [p], cartelle: [], brani }
 }
@@ -468,7 +468,8 @@ function rigaBrano(b, i, multi, ordinabile) {
     <span class="nasc2">${quando(b.creato)}</span>
     <button class="cuore ${b.preferito ? 'on' : ''}" data-az="cuore" title="${b.preferito ? 'Togli dai Preferiti' : 'Aggiungi ai Preferiti'}">${b.preferito ? IC.cuorePieno : IC.cuore}</button>
     <span class="dx">${b.ncom ? `<span class="ncom" title="${b.ncom} commenti">${IC.commento}${b.ncom}</span>` : ''}${b.durata ? tempo(b.durata) : ''}</span>
-    <button class="altro" data-az="apri" title="Versioni, note e commenti">${IC.altro}</button>
+    ${S.ospite ? (p && p.scaricabile && b.url ? `<button class="altro giu" data-az="scarica-o" title="Scarica">${IC.scarica}</button>` : '')
+      : `<button class="altro" data-az="apri" title="Versioni, note e commenti">${IC.altro}</button>`}
   </div>`
 }
 
@@ -592,7 +593,7 @@ function pagProgetto(arg) {
         <span class="tipo">Progetto</span>
         <input class="campo titolo-grande" data-progetto="titolo" value="${esc(p.titolo)}" spellcheck="false">
         <div class="meta"><input class="campo" data-progetto="artista" value="${esc(p.artista)}" placeholder="Artista" spellcheck="false">
-          <span>• ${new Date(p.creato * 1000).getFullYear()} • ${nBrani(brani.length)}${durata ? ', ' + minuti(durata) : ''}${senza ? ` • ${senza} senza audio` : ''}${p.condivisione?.url ? ' • <b class="condiviso">Condiviso</b>' : ''}</span></div>
+          <span>• ${new Date(p.creato * 1000).getFullYear()} • ${nBrani(brani.length)}${durata ? ', ' + minuti(durata) : ''}${senza ? ` • ${senza} senza audio` : ''}${p.condivisione?.url ? ' • <b class="condiviso">Condiviso</b>' : ''}${p.scaricabile ? ' • <b class="condiviso">Scaricabile</b>' : ''}</span></div>
       </div>
     </section>
     <div class="dopo-testa" style="--c:${col}">
@@ -616,9 +617,9 @@ function pagAscolta() {
         <div class="meta">${p.artista ? `<b>${esc(p.artista)}</b> • ` : ''}<span>${nBrani(brani.length)}${p.durata ? ', ' + minuti(p.durata) : ''}</span></div></div>
     </section>
     <div class="dopo-testa" style="--c:${col}">
-      <div class="azioni">${bottonePlay('progetto:' + p.id, brani)}</div>
+      <div class="azioni">${bottonePlay('progetto:' + p.id, brani)}${p.scaricabile ? `<button class="ic" data-az="scarica-tutti" title="Scarica tutti i brani">${IC.scarica}</button>` : ''}</div>
       ${tracklist(brani)}
-      <p class="nota-ospite">Brani inediti condivisi con BOUNCES. Sono qui per l'ascolto: non girare il link.</p>
+      <p class="nota-ospite">Brani inediti condivisi con BOUNCES. ${p.scaricabile ? 'Puoi scaricarli' : 'Sono qui per l’ascolto'}: non girare il link.</p>
     </div>`
 }
 
@@ -1312,6 +1313,9 @@ function menuProgetto(anchor) {
     ...(p.condivisione?.url
       ? [{ testo: 'Copia link d’ascolto', az: 'condividi' }, { testo: 'Interrompi condivisione', az: 'revoca', pericolo: true }]
       : [{ testo: 'Condividi link d’ascolto', az: 'condividi' }]),
+    // chi ha il link può scaricare i brani: si sceglie progetto per progetto (08/12, Matteo)
+    { testo: p.scaricabile ? 'Non far scaricare dal link' : 'Fai scaricare dal link', az: 'scaricabile' },
+    '-',
     { testo: 'Aggiungi brani', az: 'aggiungi' },
     ...(p.ordine_manuale ? [{ testo: 'Ordina in ordine alfabetico', az: 'alfabetico' }] : []),
     { testo: p.fissato ? 'Togli dai fissati' : 'Fissa nella libreria', az: 'fissa' },
@@ -1349,7 +1353,7 @@ function menuBrano(x, y, bid) {
     { testo: 'Elimina brano', az: 'm-elimina', pericolo: true },
   ], { bid })
 }
-const OSPITE_PUO = new Set(['suona', 'chiudi-menu', 'entra'])
+const OSPITE_PUO = new Set(['suona', 'chiudi-menu', 'entra', 'scarica-o', 'scarica-tutti'])
 document.addEventListener('contextmenu', e => {
   if (S.ospite) return e.preventDefault()  // niente "Salva audio con nome" dal tasto destro
   const r = e.target.closest('.tr')
@@ -1556,6 +1560,26 @@ function ritagliaCover(file, titolo = 'Sistema la copertina') {
     }
     img.src = url
   })
+}
+
+// chi ascolta da un link scarica i file (se il progetto lo permette): l'originale, col nome "TITOLO - V2.wav"
+async function scaricaOspite(brani) {
+  if (!S.ospite || !S.lib.progetti[0].scaricabile) return
+  for (const [i, b] of brani.entries()) {
+    const r = rigaCaricamento(`Scarico ${S.info.get(b.id)?.nome || b.titolo}${brani.length > 1 ? ` (${i + 1} di ${brani.length})` : ''}`)
+    try {
+      const risp = await fetch(b.url)
+      if (!risp.ok) throw new Error('Non riesco a scaricare ' + b.titolo)
+      const blob = await risp.blob()
+      const ext = (decodeURIComponent(new URL(b.url).pathname).match(/\.[a-z0-9]{2,4}$/i) || ['.wav'])[0]
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(blob)
+      a.download = `${b.titolo}${b.etichetta ? ' - ' + b.etichetta : ''}${ext}`.replace(/[\/:*?"<>|]/g, '-')
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 60e3)
+    } catch (e) { sbaglio(e) }
+    r.fine()
+  }
 }
 
 // scaricare l'originale col suo nome ("TITOLO - V2.wav")
@@ -1856,6 +1880,14 @@ document.addEventListener('click', async e => {
     switch (az) {
       case 'entra': return Dbx.entra()
       case 'condividi': return condividi(pid)
+      case 'scaricabile': {
+        const on = !S.perId.get(pid).scaricabile
+        await api('PATCH', `/api/progetti/${pid}`, { scaricabile: on ? 1 : 0 })
+        avviso(on ? 'Chi ha il link ora può scaricare i brani' : 'Dal link non si scarica più')
+        return ricarica()
+      }
+      case 'scarica-o': return bRiga && scaricaOspite([bRiga])
+      case 'scarica-tutti': return scaricaOspite($$('.tl .tr').map(r => S.perBrano.get(+r.dataset.b)).filter(b => b && b.url))  // nell'ordine della lista
       case 'alfabetico': await api('PATCH', `/api/progetti/${pid}`, { ordine_manuale: 0 }); avviso('Brani in ordine alfabetico'); return ricarica()
       case 'revoca':
         if (!confirm('Interrompere la condivisione? Il link d’ascolto smette di funzionare per tutti quelli a cui l’hai mandato.')) return
@@ -2170,7 +2202,8 @@ async function aggiornaOspite() {
   let scheda
   try { scheda = await leggiScheda(S.ospite.scheda) } catch { return }
   const lib = libOspite(scheda)
-  if (JSON.stringify(lib.brani.map(b => [b.titolo, b.url])) === JSON.stringify(S.ospite.lib.brani.map(b => [b.titolo, b.url]))) return
+  const firma = l => JSON.stringify([l.progetti[0].scaricabile, l.brani.map(b => [b.titolo, b.url])])
+  if (firma(lib) === firma(S.ospite.lib)) return
   S.ospite.lib = lib
   const c = S.coda[S.i]
   await caricaLib()

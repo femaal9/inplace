@@ -452,6 +452,9 @@ body.ospite { grid-template-columns: minmax(0, 1fr); grid-template-areas: "barra
 body.ospite #lato, body.ospite #pannello, body.ospite .barra-centro, body.ospite #account, body.ospite #schede,
 body.ospite .tr .cuore, body.ospite .tr .altro, body.ospite #pl-cuore, body.ospite #pl-pannello { display: none !important; }
 body.ospite .tr .cuore, body.ospite .tr .altro { visibility: hidden; }
+/* tasto scarica per chi ascolta, se il progetto lo permette (08/12) */
+body.ospite .tr .altro.giu { display: grid !important; visibility: visible; }
+.tr .altro.giu svg { width: 18px; height: 18px; }
 /* BPM e tonalità sotto il titolo per chi ascolta: solo quando le colonne non ci sono */
 .tr .bk { display: none; }
 @container (max-width: 760px) { body.ospite .tr .bk { display: inline; } }
@@ -582,7 +585,7 @@ body.ospite .tr .ver { gap: 8px; color: var(--tenue); font-size: 13px; font-vari
   body.ospite:has(#player.vuoto-pl) { grid-template-rows: calc(56px + env(safe-area-inset-top)) minmax(0, 1fr) 0; }
   body.ospite #player { margin-bottom: env(safe-area-inset-bottom); }
 }
-@media (max-width: 760px) { body.ospite .tl .tr { grid-template-columns: minmax(0, 1fr) auto; } }
+@media (max-width: 760px) { body.ospite .tl .tr { grid-template-columns: minmax(0, 1fr) auto; } body.ospite .tl .tr:has(.giu) { grid-template-columns: minmax(0, 1fr) auto 32px; } }
 
 /* ===================== TELEFONO, versione "app" (24/10) =====================
    Player a schermo intero, freccia Indietro, menu che salgono dal basso, altezza dinamica di Safari,
