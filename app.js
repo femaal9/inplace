@@ -106,8 +106,8 @@ function coloreTesto(s) {
 }
 // copertine: link temporaneo di Dropbox (arriva un attimo dopo: intanto grigio), nei link d'ascolto un link pubblico
 const urlCover = p => !p || !p.cover ? null : p.coverUrl || Off.cover.get(p.cover) || (Archivio.senzaRete ? null : Dbx.linkSubito(p.cover, ridisegnaPresto))
-const coverStile = p => { const u = urlCover(p); return u ? `style="background-image:url('${u}')"` : '' }
-const coverClasse = p => p && p.cover ? 'cover' : `cover sf-${(p && p.sfondo) || 1}`
+const coverStile = p => { const u = urlCover(p); return u ? `style="background-image:url('${esc(u)}')"` : '' }
+const coverClasse = p => p && p.cover ? 'cover' : `cover sf-${Math.min(10, Math.max(1, parseInt(p && p.sfondo) || 1))}`
 const coverHtml = (p, extra = '') => `<div class="${coverClasse(p)} ${extra}" ${coverStile(p)}></div>`
 const iniziali = nome => nome.split(/\s+/).map(x => x[0]).join('').slice(0, 2)
 // con la foto dell'autore se c'è (25/10), altrimenti le iniziali sul suo colore
@@ -267,6 +267,7 @@ async function mostra() {
       // link nuovi: dentro c'è solo l'indirizzo della scheda su Dropbox, che si legge ogni volta (sempre aggiornata)
       let scheda = d
       if (d.m) {
+        if (!soloDropbox(d.m)) { S.ospite = null; return benvenuto('Questo link d’ascolto non è valido o è incompleto.') }
         try { scheda = await leggiScheda(d.m) }
         catch { S.ospite = null; return benvenuto('Questo link d’ascolto non è più attivo: chiedi un link nuovo a chi te l’ha mandato.') }
       }
@@ -299,12 +300,25 @@ function benvenuto(msg = '') {
 }
 
 // i dati di un link d'ascolto: {t: titolo, a: artista, s: sfondo, c: cover, b: [[titolo, url, durata, tonalità, bpm], ...]}
+// SICUREZZA (10/12): il link può arrivare da chiunque, quindi ogni campo si controlla prima di usarlo.
+// Indirizzi solo da Dropbox (dl.dropboxusercontent.com), stati solo dall'elenco, numeri solo numeri, testi solo testo
+const soloDropbox = u => typeof u === 'string' && u.length < 2000 && /^https:\/\/dl\.dropboxusercontent\.com\/[^\s"\\<>`]*$/.test(u) ? u : null
+const testo = (v, max = 300) => typeof v === 'string' ? v.slice(0, max) : (typeof v === 'number' ? String(v) : '')
+const numero = v => { const n = +v; return Number.isFinite(n) && n >= 0 ? n : null }
+const STATI_OSPITE = ['DEMO', 'PROD', 'REC', 'PREMIX', 'MIX', 'MASTER']
 function libOspite(d) {
+  if (!d || typeof d !== 'object') d = {}
   const ora = Date.now() / 1000
-  const brani = (d.b || []).map(([titolo, url, durata, key, bpm, stato, artista, pc, etichetta, vr], i) => ({ id: i + 10, progetto_id: 1, titolo, artista: artista || '', ordine: i, creato: ora,
-    picchi: pc ? [...pc].map(x => +x / 9) : null,
-    preferito: 0, versione_id: i + 1000, etichetta: etichetta || '', stato: stato || null, bpm: bpm || null, tonalita: key || null, durata, audio: 1, nver: 1, ncom: 0, url, vr: vr || null }))
-  const p = { id: 1, titolo: d.t || 'Progetto', artista: d.a || '', nota: '', cover: d.c ? 'condivisa' : null, coverUrl: d.c, sfondo: d.s || 1,
+  const brani = (Array.isArray(d.b) ? d.b : []).filter(Array.isArray).slice(0, 500).map(([titolo, url, durata, key, bpm, stato, artista, pc, etichetta, vr], i) => {
+    const st = typeof stato === 'string' && STATI_OSPITE.includes(stato.toUpperCase()) ? stato : null
+    const picchi = typeof pc === 'string' && /^\d{1,400}$/.test(pc) ? [...pc].map(x => +x / 9) : null
+    const u = soloDropbox(url)
+    return { id: i + 10, progetto_id: 1, titolo: testo(titolo) || 'Senza titolo', artista: testo(artista), ordine: i, creato: ora,
+      picchi, preferito: 0, versione_id: i + 1000, etichetta: testo(etichetta, 40), stato: st, bpm: numero(bpm), tonalita: testo(key, 20) || null,
+      durata: numero(durata) || 0, audio: u ? 1 : 0, nver: 1, ncom: 0, url: u, vr: Number.isSafeInteger(vr) && vr >= 0 ? vr : null }
+  })
+  const c = soloDropbox(d.c)
+  const p = { id: 1, titolo: testo(d.t) || 'Progetto', artista: testo(d.a), nota: '', cover: c ? 'condivisa' : null, coverUrl: c, sfondo: Math.min(10, Math.max(1, parseInt(d.s) || 1)),
     fissato: 0, cartella_id: null, creato: ora, modificato: ora, n_brani: brani.length, senza_audio: 0, scaricabile: !!d.d,
     durata: brani.reduce((s, b) => s + (b.durata || 0), 0) }
   return { progetti: [p], cartelle: [], brani }
@@ -462,7 +476,7 @@ function rigaBrano(b, i, multi, ordinabile) {
     <span class="n">${suona ? '<span class="eq"><i></i><i></i><i></i></span>' : `<i>${i + 1}</i>`}${suonabile(b) ? `<button data-az="suona" title="Riproduci">${suona ? IC.pausa : IC.play}</button>` : ''}</span>
     <span class="tit">${multi ? coverHtml(p, 'mini') : ''}<span class="tt"><span class="riga-titolo"><b>${esc(x.nome)}</b>${S.ospite ? '' : `<button class="matita" data-az="rinomina" title="Rinomina">${IC.matita}</button>`}</span><small>${x.tag ? `<em class="tag">${esc(x.tag)}</em>` : ''}${b.audio ? '' : '<em class="senza">SENZA AUDIO</em>'}${off ? `<span class="off-ic" title="Disponibile offline">${IC.offline}</span>` : inArrivo ? `<span class="off-ic arriva" title="Scarico per l’offline">${IC.offline}</span>` : ''}${esc(sotto)}${S.ospite && bpmKey(b) ? `<span class="bk"> · ${esc(bpmKey(b))}</span>` : ''}</small></span></span>
     ${multi ? `<a class="prog" href="#/progetto/${p.id}">${esc(p.titolo)}</a>` : ''}
-    <span class="ver">${S.ospite ? esc(b.etichetta || '') : `<input class="campo ver-num" data-etichetta-v="${b.versione_id}" value="${esc(b.etichetta || '')}" spellcheck="false" title="Numero di versione: scrivi 4 o V4"><span class="ver-et">${esc(b.etichetta || '')}</span>`}${S.ospite ? (b.stato ? ` <em class="stato" data-s="${b.stato}">${b.stato.toUpperCase()}</em>` : '') : sceltaStato(b.versione_id, b.stato)}</span>
+    <span class="ver">${S.ospite ? esc(b.etichetta || '') : `<input class="campo ver-num" data-etichetta-v="${b.versione_id}" value="${esc(b.etichetta || '')}" spellcheck="false" title="Numero di versione: scrivi 4 o V4"><span class="ver-et">${esc(b.etichetta || '')}</span>`}${S.ospite ? (b.stato ? ` <em class="stato" data-s="${esc(b.stato)}">${esc(b.stato.toUpperCase())}</em>` : '') : sceltaStato(b.versione_id, b.stato)}</span>
     <span class="nasc ${b.bpm ? '' : 'auto'}">${bpmDi(b) ? Math.round(bpmDi(b)) : ''}</span>
     <span class="nasc ${b.tonalita ? '' : 'auto'}">${esc(keyDi(b))}</span>
     <span class="nasc2">${quando(b.creato)}</span>
@@ -2228,6 +2242,7 @@ setInterval(riprovaRete, 30000)
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw', e))
 
 async function leggiScheda(url) {
+  if (!soloDropbox(url)) throw new Error('scheda non da Dropbox')
   const r = await fetch(url, { cache: 'no-store' })
   if (!r.ok) throw new Error('scheda ' + r.status)
   return r.json()
