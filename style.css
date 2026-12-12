@@ -945,3 +945,54 @@ body.tema-compatta #lato .voce { padding-top: 4px; padding-bottom: 4px; }
 @media (max-width: 760px) {
   .risultati-alto .tl .tr, .risultati-alto .tl.multi .tr { grid-template-columns: minmax(0, 1fr) auto 30px; padding: 0 4px 0 12px; }
 }
+/* telefono, pagina Progetti un po' più grande (12/12, Matteo: "tutto un po' piccolino") */
+@media (max-width: 760px) {
+  .pagina .sezione-t h2 { font-size: 24px; }
+  .sez-az .tondo-ic { width: 44px; height: 44px; color: var(--testo); }
+  .sez-az .tondo-ic svg { width: 24px; height: 24px; }
+  .pagina .zona-auto { padding: 14px 16px; }
+  .pagina .zona-auto svg { width: 30px; height: 30px; }
+  .pagina .zona-auto b { font-size: 16px; }
+  .pagina .zona-auto small { font-size: 13px; }
+  .pagina .chips button { height: 36px; padding: 0 16px; font-size: 15px; }
+  .prog-lista { gap: 4px; }
+  .prog-riga { grid-template-columns: 60px minmax(0, 1fr) 44px; gap: 14px; padding: 8px 4px; }
+  .prog-riga .cover { width: 60px; height: 60px; }
+  .pr-t { gap: 4px; }
+  .pr-t b { font-size: 17px; }
+  .pr-t small { font-size: 14px; }
+  .prog-riga .pv { width: 42px; height: 42px; }
+  .prog-riga .pv svg { width: 20px; height: 20px; }
+}
+/* progetto di un altro produttore aperto da chi ha In Place (QA 12/12) */
+.ospite-stato { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 13px; color: var(--tenue); }
+.ospite-stato svg { width: 15px; height: 15px; }
+.ospite-stato .link-btn { display: inline-flex; align-items: center; gap: 5px; color: var(--testo); font-weight: 600; }
+@media (max-width: 760px) {
+  body.ospite.ospite-collegato { grid-template-rows: calc(56px + env(safe-area-inset-top)) minmax(0, 1fr) var(--player) 56px; grid-template-areas: "barra" "main" "player" "schede"; }
+  body.ospite.ospite-collegato:has(#player.vuoto-pl) { grid-template-rows: calc(56px + env(safe-area-inset-top)) minmax(0, 1fr) var(--player) 56px; }
+  body.ospite.ospite-collegato #schede { display: grid !important; }
+  body.ospite.ospite-collegato #player { margin-bottom: 0; }
+  body.ospite-collegato .ospite-mio { display: none; }
+  /* righe: BPM e tonalità stanno nel pannello, qui solo artista e autori come nei progetti propri */
+  body.ospite .tr .bk { display: none !important; }
+  /* mini-player: il fumetto dei commenti accanto al play, non sopra */
+  body.ospite.con-commenti #pl-commenta { position: absolute; right: 52px; bottom: 16px; }
+  body.ospite.con-commenti .pl-sx { padding-right: 96px; }
+}
+/* QA telefono 2 (12/12, Matteo) */
+@media (max-width: 760px) {
+  /* niente riquadro grigio quando si tocca o si sceglie una riga: resta solo la tacca del brano in play */
+  .tr.scelta, .tr.ora, .tr.ora.scelta { background: transparent; }
+  /* i menu che salgono dal basso si scorrono fino in fondo, senza trascinare la pagina dietro */
+  .menu.foglio, .menu.finestra { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .modale { max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overscroll-behavior: contain; }
+  .modale-fondo { padding-top: calc(16px + env(safe-area-inset-top)); padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  /* intestazione delle pagine più vicina alla barra in alto, icone allineate al titolo */
+  .pagina.sopra { padding-top: 4px; }
+  .pagina.sopra > .sezione-t:first-child { margin-top: 10px; align-items: center; }
+}
+/* col dito non c'è il passaggio del mouse: niente sfondi grigi che restano accesi dopo il tocco */
+@media (hover: none) {
+  .tr:hover, .prog-riga:hover, .voce:hover, .ver-riga:hover, .commento:hover, .scelta-prog:hover, .menu button:hover, .tondo-ic:hover, .tr .ver-num:hover, .tr .matita:hover { background: transparent; }
+}

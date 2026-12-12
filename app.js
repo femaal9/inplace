@@ -116,6 +116,8 @@ const urlCover = p => !p || !p.cover ? null : p.coverUrl || Off.cover.get(p.cove
 const coverStile = p => { const u = urlCover(p); return u ? `style="background-image:url('${esc(u)}')"` : '' }
 const coverClasse = p => p && p.cover ? 'cover' : `cover sf-${Math.min(10, Math.max(1, parseInt(p && p.sfondo) || 1))}`
 const coverHtml = (p, extra = '') => `<div class="${coverClasse(p)} ${extra}" ${coverStile(p)}></div>`
+// copertina di un progetto condiviso da un altro produttore: la sua foto (link Dropbox, controllato) o la sfumatura
+const coverCondiviso = c => { const u = soloDropbox(c.cover); return u ? `<div class="cover" style="background-image:url('${esc(u)}')"></div>` : `<div class="cover sf-${Math.min(10, Math.max(1, parseInt(c.sfondo) || 1))}"></div>` }
 const iniziali = nome => nome.split(/\s+/).map(x => x[0]).join('').slice(0, 2)
 // con la foto dell'autore se c'è (25/10), altrimenti le iniziali sul suo colore
 const urlFotoAutore = a => { const p = S.lib && S.lib.foto_autori && S.lib.foto_autori[a.chiave]; return p && !Archivio.senzaRete ? Dbx.linkSubito(p, ridisegnaPresto) : null }
@@ -266,6 +268,7 @@ function rotta() {
 async function mostra() {
   const { vista, arg } = rotta()
   document.body.classList.toggle('ospite', vista === 'ascolta')
+  document.body.classList.toggle('ospite-collegato', vista === 'ascolta' && Dbx.collegato())  // QA 12/12: schede in basso anche qui
   if (vista === 'ascolta') {
     // link d'ascolto: niente account, la "libreria" è il progetto condiviso
     if (!S.ospite || S.ospite.chiave !== arg) {
@@ -358,7 +361,7 @@ function disegnaLibreria(dove = $('#lib-lista')) {
       ${avatarHtml(a)}<span class="vt"><b>${esc(a.nome)}</b><small>Autore · ${nBrani(a.brani.length)}</small></span></a>`).join('')
   } else if (S.filtro === 'condivisi') {
     html = (S.lib.condivisi || []).map(c => `<a class="voce ${vista === 'ascolta' && arg === c.k ? 'attiva' : ''}" href="#/ascolta/${esc(c.k)}">
-      <div class="cover sf-${Math.min(10, Math.max(1, parseInt(c.sfondo) || 1))}"></div><span class="vt"><b>${esc(c.titolo || 'Progetto')}</b><small>Condiviso${c.artista ? ' · ' + esc(c.artista) : ''}${c.n ? ' · ' + nBrani(+c.n || 0) : ''}</small></span></a>`).join('')
+      ${coverCondiviso(c)}<span class="vt"><b>${esc(c.titolo || 'Progetto')}</b><small>Condiviso${c.artista ? ' · ' + esc(c.artista) : ''}${c.n ? ' · ' + nBrani(+c.n || 0) : ''}</small></span></a>`).join('')
       || '<p class="muted" style="padding:8px">Qui finiscono i progetti che altri produttori ti condividono: apri il loro link d’ascolto con In Place.</p>'
     html += '<a class="voce" href="#/condivisi"><div class="cover cartella">' + IC.piu + '</div><span class="vt"><b>Aggiungi con un link</b><small>Incolla un link d’ascolto</small></span></a>'
   } else if (S.filtro === 'cartelle') {
@@ -507,7 +510,7 @@ function disegnaPagina() {
     autore: pagAutore, preferiti: pagPreferiti, condivisi: pagCondivisi, cartella: pagCartella }[vista] || pagHome
   $('#principale').innerHTML = pag(arg)
   $('#vai-home').classList.toggle('on', vista === '')
-  $$('#schede a').forEach(a => a.classList.toggle('on', a.dataset.scheda === (vista === 'cerca' ? '' : vista)))  // la ricerca parte da Progetti
+  $$('#schede a').forEach(a => a.classList.toggle('on', a.dataset.scheda === (vista === 'cerca' ? '' : vista === 'ascolta' ? 'condivisi' : vista)))  // la ricerca parte da Progetti
   // si preparano i primi 10 s dei primi brani della pagina (uno alla volta, dal primo)
   const primi = S.ospite ? S.lib.brani : vista === 'progetto' ? braniDi(+arg) : vista === 'preferiti' ? preferiti() : []
   setTimeout(() => primi.filter(suonabile).slice(0, Avvio.PER_PAGINA).forEach(b => Avvio.prepara(b.versione_id)), 300)
@@ -574,7 +577,7 @@ function pagProgetti() {
 
 function pagLibreria() {
   const tutti = progettiOrdinati(), autori = S.filtro === 'autori'
-  const testa = `<div class="sezione-t"><h2>Progetti</h2><span class="sez-az"><button class="ic tondo-ic sez-cerca" data-az="cerca-tel" title="Cerca">${IC.cerca}</button><button class="ic tondo-ic" data-az="impostazioni" title="Impostazioni">${IC.ingranaggio}</button><button class="ic tondo-ic" data-az="crea" title="Crea">${IC.piu}</button></span></div>`
+  const testa = `<div class="sezione-t"><h2>Progetti</h2><span class="sez-az"><button class="ic tondo-ic sez-cerca" data-az="cerca-tel" title="Cerca">${IC.cerca}</button><button class="ic tondo-ic" data-az="impostazioni" title="Impostazioni">${IC.ingranaggio}</button></span></div>`  // il + tolto (12/12): si crea da "Carica bounce" e da "Nuovo progetto" in fondo
   if (!tutti.length) return `<div class="pagina sopra">${testa}
     <div class="vuoto"><b>Ancora niente qui</b>Trascina una cartella di bounce per creare il primo progetto:
     i file vanno nel tuo Dropbox, in Applicazioni/Bounces Studio.<br><br>
@@ -602,7 +605,7 @@ function pagCondivisi() {
     <form class="link-condiviso" autocomplete="off"><input class="campo" name="link" type="text" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="Incolla un link d’ascolto" aria-label="Link d’ascolto">
       <button class="btn pieno">Aggiungi</button></form>
     ${lista.length ? `<div class="prog-lista">${lista.map(c => `<a class="prog-riga" href="#/ascolta/${esc(c.k)}">
-      <div class="cover sf-${Math.min(10, Math.max(1, parseInt(c.sfondo) || 1))}"></div>
+      ${coverCondiviso(c)}
       <span class="pr-t"><b>${esc(c.titolo || 'Progetto')}</b><small>${esc([c.artista, c.n ? nBrani(+c.n || 0) : ''].filter(Boolean).join(' · ') || 'Condiviso con te')}</small></span>
       <span class="pr-q">${c.aggiunto ? quando(c.aggiunto) : ''}</span><span></span></a>`).join('')}</div>`
       : `<div class="vuoto"><b>Ancora niente</b>Qui finiscono i progetti che altri produttori ti condividono: apri il loro link d’ascolto con In Place e si aggiungono da soli, oppure incollalo qui sopra.</div>`}</div>`
@@ -691,10 +694,13 @@ function pagAscolta() {
   const p = S.lib.progetti[0], brani = braniDi(p.id), col = coloreDi(p)
   // un produttore con In Place collegato può tenerlo nei suoi "Condivisi" (12/12)
   const mio = Dbx.collegato(), gia = mio && Archivio.lib && (Archivio.lib.condivisi || []).some(c => c.k === S.ospite.chiave)
-  const barraMio = mio ? `<div class="ospite-mio"><a href="#/" class="btn">${IC.indietro} La tua libreria</a>${gia ? `<span class="muted">Nei tuoi Condivisi · <button class="link-btn" data-az="togli-condiviso">Togli</button></span>` : `<button class="btn pieno" data-az="aggiungi-condiviso">${IC.piu} Aggiungi a Condivisi</button>`}</div>` : ''
+  const barraMio = mio ? `<div class="ospite-mio"><a href="#/" class="btn">${IC.indietro} La tua libreria</a></div>` : ''
+  const statoMio = !mio ? '' : gia
+    ? `<div class="ospite-stato">${IC.condivisi}<span>Nei tuoi Condivisi</span> · <button class="link-btn" data-az="togli-condiviso">Togli</button></div>`
+    : `<div class="ospite-stato"><button class="link-btn" data-az="aggiungi-condiviso">${IC.piu} Aggiungi ai Condivisi</button></div>`
   return barraMio + `<section class="testa" style="--c:${col}">${coverHtml(p)}
       <div class="info"><span class="tipo">Ascolto condiviso</span><h1 class="titolo-grande">${esc(p.titolo)}</h1>
-        <div class="meta">${p.artista ? `<b>${esc(p.artista)}</b> • ` : ''}<span>${nBrani(brani.length)}${p.durata ? ', ' + minuti(p.durata) : ''}</span></div></div>
+        <div class="meta">${p.artista ? `<b>${esc(p.artista)}</b> • ` : ''}<span>${nBrani(brani.length)}${p.durata ? ', ' + minuti(p.durata) : ''}</span></div>${statoMio}</div>
     </section>
     <div class="dopo-testa" style="--c:${col}">
       <div class="azioni">${bottonePlay('progetto:' + p.id, brani)}${p.scaricabile ? `<button class="ic" data-az="scarica-tutti" title="Scarica tutti i brani">${IC.scarica}</button>` : ''}</div>
@@ -1588,7 +1594,7 @@ $('#player').addEventListener('click', e => {
 // barra in alto sul telefono: freccia Indietro fuori dalle schede principali, ricerca solo nella scheda Cerca
 function barraTelefono() {
   const { vista } = rotta()
-  const radice = ['', 'cerca', 'libreria', 'preferiti'].includes(vista) || S.ospite
+  const radice = ['', 'cerca', 'libreria', 'preferiti', 'condivisi'].includes(vista) || S.ospite
   $('#indietro').hidden = radice
   document.body.classList.toggle('su-cerca', vista === 'cerca')
 }
@@ -2728,7 +2734,7 @@ async function aggiungiCondiviso(modo = 'aggiungi') {
     if (!Archivio.lib) await Archivio.apri()
     if (S.ospite !== o) return
     const l0 = Archivio.lib, lista = Array.isArray(l0.condivisi) ? l0.condivisi : [], tolti = Array.isArray(l0.condivisi_tolti) ? l0.condivisi_tolti : []
-    const c0 = lista.find(c => c.k === o.chiave), dati = { titolo: p.titolo, artista: p.artista, sfondo: p.sfondo, n: o.lib.brani.length }
+    const c0 = lista.find(c => c.k === o.chiave), dati = { titolo: p.titolo, artista: p.artista, sfondo: p.sfondo, n: o.lib.brani.length, cover: p.coverUrl || null }
     if (modo === 'auto') {
       if (o.scheda && l0.progetti.some(x => x.condivisione && x.condivisione.diretto === o.scheda)) return  // è un mio progetto
       if (tolti.includes(o.chiave)) return
