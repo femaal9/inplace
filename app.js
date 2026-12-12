@@ -852,16 +852,54 @@ function suonaBrano(bid, vid = null) {
   apriPlayer()
 }
 
+// CRONOMETRO DEL PLAY (12/12, prova temporanea per capire perché su iPhone in 4G i brani partono lenti).
+// Si accende in Impostazioni. Dal tocco al suono: quando c'è il link, quando arrivano i primi dati, quando suona
+const Crono = {
+  on: () => Imp.get('crono', '') === 'si',
+  t0: 0, passi: [], info: '', el: null,
+  inizio(c) {
+    if (!this.on()) return
+    this.t0 = performance.now(); this.passi = []
+    const v = versione(c.vid) || {}, mb = v.dimensione ? v.dimensione / 1e6 : 0
+    this.info = [(v.path || '').split('.').pop().toUpperCase(), mb ? mb.toFixed(0) + ' MB' : '', mb && v.durata ? Math.round(mb * 8000 / v.durata) + ' kbps' : '',
+      Off.ha(c.vid) ? 'offline' : '', Tmp.pronto(c.vid) ? 'in memoria' : ''].filter(Boolean).join(' · ')
+    this.mostra()
+  },
+  segna(cosa) {
+    if (!this.t0) return
+    this.passi.push(cosa + ' ' + ((performance.now() - this.t0) / 1000).toFixed(1) + 's')
+    if (cosa === 'SUONA') {
+      const st = JSON.parse(memo.get('bounces-crono-storia') || '[]')
+      st.unshift(this.info + ' → ' + this.passi.join(', '))
+      memo.set('bounces-crono-storia', JSON.stringify(st.slice(0, 6)))
+      this.t0 = 0
+    }
+    this.mostra()
+  },
+  ascolta(el) {
+    if (!this.on()) return
+    const ev = { loadedmetadata: 'metadati', canplay: 'pronto', playing: 'SUONA', waiting: 'attesa' }
+    for (const [k, t] of Object.entries(ev)) el.addEventListener(k, () => { if (el === A) this.segna(t) }, { once: true })
+  },
+  mostra() {
+    if (!this.on()) { this.el && this.el.remove(); this.el = null; return }
+    if (!this.el) { this.el = document.createElement('pre'); this.el.className = 'crono'; document.body.append(this.el) }
+    const st = JSON.parse(memo.get('bounces-crono-storia') || '[]')
+    this.el.textContent = (this.t0 ? 'ORA: ' + this.info + ' → ' + this.passi.join(', ') + '\n' : '') + st.map((x, i) => (i + 1) + '. ' + x).join('\n') || 'Cronometro acceso: premi play su un brano'
+  },
+}
 async function vai(i) {
   if (i < 0 || i >= S.coda.length) return
   S.i = i
   const c = S.coda[i]
+  Crono.inizio(c)
   segnaAscolto(c.pid)
   S.dett = null
   // a schermo bloccato si resta sullo stesso <audio>: iOS non fa partire quello nuovo e perde i comandi
   const giaPronto = document.hidden || IOS ? null : pronti.get(c.vid), salto = S.saltaDopo
   S.saltaDopo = null
   const parti = () => {
+    Crono.ascolta(A)
     A.play().catch(() => {})
     if (salto != null) quandoPronto(() => salta(salto))
     S.dopo = S.casuale && S.coda.length > 1 ? aCaso() : null
@@ -872,6 +910,7 @@ async function vai(i) {
     if (dopo) Tmp.dopo(dopo.vid, sorgenteRete)
   }
   if (giaPronto) {
+    Crono.segna('già caricato')
     pronti.delete(c.vid)
     usa(giaPronto)
     A.currentTime = 0
@@ -879,10 +918,11 @@ async function vai(i) {
     tempi()
   } else {
     const subito = sorgenteSubito(c.vid)
-    if (subito) { A.src = subito; parti() }
+    if (subito) { Crono.segna('link già pronto'); A.src = subito; parti() }
     else {
       ridisegna()
       try { A.src = await sorgente(c.vid) } catch (e) { return sbaglio(e) }
+      Crono.segna('link')
       if (S.coda[S.i] !== c) return
       parti()
     }
@@ -2200,6 +2240,9 @@ async function impostazioni() {
       <div class="imp"><b>Brano che c'è già</b>
         ${scelta('doppioni', [['versioni', 'Nuova versione'], ['brani', 'Brano a parte']], Imp.get('doppioni', 'versioni'))}
         <small>Caricando un file con lo stesso titolo di un brano: lo aggiunge alle sue versioni, o fa un altro brano nella lista, distinto dal numero di V. Trascinarlo sopra un brano fa sempre una nuova versione.</small></div>
+      <div class="imp"><b>Cronometro del play (prova)</b>
+        ${scelta('crono', [['', 'Spento'], ['si', 'Acceso']], Imp.get('crono', ''))}
+        <small>Mostra in alto quanto ci mette un brano a partire. Serve per trovare cosa lo rallenta.</small></div>
       <div class="imp"><b>Sul dispositivo</b><small>${nOff ? `${nOff === 1 ? '1 brano' : nOff + ' brani'} offline · ` : 'Niente offline · '}${(spazio / 1e6).toFixed(spazio > 1e9 ? 0 : 1)} MB usati</small>
         ${nOff ? '<button class="btn" data-togli-tutto>Togli tutti i download</button>' : ''}</div>
       <div class="fondo-modale"><button class="btn pieno" data-ok>Fatto</button></div></div>`
@@ -2210,6 +2253,7 @@ async function impostazioni() {
     const b = e.target.closest('[data-imp]')
     if (b) {
       Imp.set(b.dataset.imp, b.dataset.val)
+      if (b.dataset.imp === 'crono') Crono.mostra()
       if (b.dataset.imp === 'qualita-offline') Off.sincronizza()
       return disegna()
     }
@@ -2222,6 +2266,8 @@ async function impostazioni() {
     if (e.target.closest('[data-ok]') || e.target === fondo) fondo.remove()
   })
 }
+
+Crono.mostra()
 
 // tornando sull'app (altra scheda, telefono riaperto): se un altro dispositivo ha cambiato qualcosa, si ricarica
 document.addEventListener('visibilitychange', async () => {
