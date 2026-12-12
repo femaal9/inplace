@@ -528,7 +528,7 @@ const testoStati = c => c.map(([k, n]) => `${n} ${k}`).join(', ')
 function rigaProgetto(p) {
   const bs = braniDi(p.id), c = contaStati(bs), ctx = 'progetto:' + p.id
   // l'artista solo se dice qualcosa in più del titolo (QA 12/12: "LEA GAVINO" sopra "Lea Gavino · …")
-  const sotto = [norm(p.artista) !== norm(p.titolo) && p.artista, nBrani(bs.length), testoStati(c)].filter(Boolean).join(' · ')
+  const sotto = [norm(p.artista) !== norm(p.titolo) && p.artista, nBrani(bs.length)].filter(Boolean).join(' · ')
   return `<a class="prog-riga" href="#/progetto/${p.id}">${coverHtml(p)}
     <span class="pr-t"><b>${p.fissato ? `<span class="pr-fis" title="Fissato">${IC.spillo}</span>` : ''}${esc(p.titolo)}</b><small>${esc(sotto)}</small></span>
     <span class="pr-q">${quando(p.modificato)}</span>
@@ -591,10 +591,12 @@ function pagLibreria() {
       ${pref.some(suonabile) ? `<button class="pv ${suonaCtx(ctx) ? 'suona' : ''}" data-suona="${ctx}" title="Riproduci">${suonaCtx(ctx) ? IC.pausa : IC.play}</button>` : '<span></span>'}</a>` : ''
     lista = `<div class="prog-lista">${rigaPref}${tutti.map(rigaProgetto).join('')}${nuovoProgettoRiga()}</div>`
   }
-  return `<div class="pagina sopra">${testa}
+  // 12/12 (Matteo): via il titolo "Progetti"; lente e ingranaggio sulla riga dei filtri, a destra
+  const az = `<span class="sez-az"><button class="ic tondo-ic sez-cerca" data-az="cerca-tel" title="Cerca">${IC.cerca}</button><button class="ic tondo-ic" data-az="impostazioni" title="Impostazioni">${IC.ingranaggio}</button></span>`
+  return `<div class="pagina sopra senza-titolo">
     <button class="zona-auto" data-az="carica-auto">${IC.piuCerchio}<span><b>Carica bounce</b><small>Li metto io nel progetto giusto, leggendo il nome</small></span></button>
-    <div class="chips" style="margin-bottom:8px">${[['progetti', 'Progetti'], ['autori', 'Autori']].map(([f, t]) =>
-      `<button data-az="filtro" data-arg="${f}" class="${(f === 'autori') === autori ? 'on' : ''}">${t}</button>`).join('')}</div>
+    <div class="filtri-riga"><div class="chips">${[['progetti', 'Progetti'], ['autori', 'Autori']].map(([f, t]) =>
+      `<button data-az="filtro" data-arg="${f}" class="${(f === 'autori') === autori ? 'on' : ''}">${t}</button>`).join('')}</div>${az}</div>
     ${lista}</div>`
 }
 
@@ -1668,7 +1670,7 @@ function menuProgetto(anchor) {
 function menuBrano(x, y, bid) {
   const b = S.perBrano.get(bid)
   menu(x, y, [
-    ...(b.audio ? [{ testo: 'Riproduci', az: 'm-suona' }] : [{ testo: 'Carica l’audio', az: 'm-collega' }]),
+    ...(b.audio ? (S.coda[S.i]?.bid === bid ? [] : [{ testo: 'Riproduci', az: 'm-suona' }]) : [{ testo: 'Carica l’audio', az: 'm-collega' }]),
     { testo: 'Rinomina', az: 'm-rinomina' },
     { testo: 'Autori...', az: 'm-autori' },
     { testo: 'Versioni, note e commenti', az: 'm-apri' },
