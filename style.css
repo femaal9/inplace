@@ -1034,9 +1034,10 @@ body.tema-compatta #lato .voce { padding-top: 4px; padding-bottom: 4px; }
 /* telefono, pagina dell'autore (QA 12/12): titoli dei brani più larghi, "Scrive spesso con" in piccolo e scorrevole */
 @media (max-width: 760px) {
   .tl.multi .tr .tit .cover.mini { display: none; }
-  .fila.persone { display: flex; overflow-x: auto; gap: 4px; margin: 0 -8px; scrollbar-width: none; }
-  .fila.persone .card { flex: 0 0 96px; padding: 8px; text-align: center; }
+  .fila.persone, .fila.piccola { display: flex; overflow-x: auto; gap: 4px; margin: 0 -8px; scrollbar-width: none; }
+  .fila.persone .card, .fila.piccola .card { flex: 0 0 96px; padding: 8px; text-align: center; }
   .fila.persone .card .avatar { font-size: 28px; }
-  .fila.persone .card .pv { display: none; }
-  .fila.persone .card b { font-size: 14px; }
+  .fila.persone .card .pv, .fila.piccola .card .pv { display: none; }
+  .fila.persone .card b, .fila.piccola .card b { font-size: 14px; }
+  .fila.piccola .card { flex-basis: 120px; text-align: left; }
 }

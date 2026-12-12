@@ -386,7 +386,7 @@ function card(p) {
   const ctx = 'progetto:' + p.id
   return `<a class="card" href="#/progetto/${p.id}"><div class="cw">${coverHtml(p)}
     ${braniDi(p.id).some(suonabile) ? `<button class="pv ${suonaCtx(ctx) ? 'suona' : ''}" data-suona="${ctx}">${suonaCtx(ctx) ? IC.pausa : IC.play}</button>` : ''}</div>
-    <b>${esc(p.titolo)}</b><small>${esc([p.artista, nBrani(p.n_brani)].filter(Boolean).join(' · '))}</small></a>`
+    <b>${esc(p.titolo)}</b><small>${esc([norm(p.artista) !== norm(p.titolo) && p.artista, nBrani(p.n_brani)].filter(Boolean).join(' · '))}</small></a>`
 }
 function cardAutore(a) {
   const ctx = 'autore:' + a.chiave
@@ -645,8 +645,8 @@ function pagCerca() {
       ${brani.length ? `<div><div class="sezione-t"><h2>Brani</h2></div>${tracklist(brani.slice(0, 4), { multi: true })}</div>` : ''}
     </div>
     ${brani.length > 4 ? `<div class="sezione-t"><h2>Tutti i brani</h2></div>${tracklist(brani, { multi: true })}` : ''}
-    ${progetti.length ? `<div class="sezione-t"><h2>Progetti</h2></div><div class="fila">${progetti.map(card).join('')}</div>` : ''}
-    ${autori.length ? `<div class="sezione-t"><h2>Autori</h2></div><div class="fila">${autori.map(cardAutore).join('')}</div>` : ''}
+    ${progetti.length ? `<div class="sezione-t"><h2>Progetti</h2></div><div class="fila piccola">${progetti.map(card).join('')}</div>` : ''}
+    ${autori.length ? `<div class="sezione-t"><h2>Autori</h2></div><div class="fila persone">${autori.map(cardAutore).join('')}</div>` : ''}
   </div>`
 }
 
@@ -1601,7 +1601,7 @@ $('#player').addEventListener('click', e => {
 function barraTelefono() {
   const { vista } = rotta()
   // progetto condiviso aperto da chi ha In Place: la freccia torna ai Condivisi (QA 12/12)
-  const radice = ['', 'cerca', 'libreria', 'preferiti', 'condivisi'].includes(vista) || (S.ospite && !(vista === 'ascolta' && Dbx.collegato()))
+  const radice = ['', 'libreria', 'preferiti', 'condivisi'].includes(vista)  /* cerca: freccia per uscire (QA 12/12) */ || (S.ospite && !(vista === 'ascolta' && Dbx.collegato()))
   $('#indietro').hidden = radice
   document.body.classList.toggle('su-cerca', vista === 'cerca')
 }
