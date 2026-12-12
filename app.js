@@ -484,7 +484,9 @@ const sceltaStato = (vid, stato) => vid ? `<span class="stato" data-s="${stato |
 function rigaBrano(b, i, multi, ordinabile) {
   const x = S.info.get(b.id), p = S.perId.get(b.progetto_id), c = S.coda[S.i]
   const ora = c && c.bid === b.id, suona = ora && !A.paused
-  const sotto = [maiu(b.artista || x.interprete), x.autori.join(', ')].filter(Boolean).join(' · ')
+  // nella pagina del progetto l'artista del progetto non si ripete su ogni riga (QA 12/12): restano gli autori
+  const art = b.artista || x.interprete, ripete = !multi && p && art && [p.artista, p.titolo].some(v => v && norm(v) === norm(art))
+  const sotto = [ripete ? '' : maiu(art), x.autori.join(', ')].filter(Boolean).join(' · ')
   // il link dell'audio si chiede prima del clic: così il play parte subito (e su iPhone parte davvero)
   if (b.audio && !S.ospite && !Archivio.senzaRete && !Off.ha(b.versione_id)) Dbx.linkSubito(percorsoAscolto(b.versione_id))
   const off = !S.ospite && b.audio && Off.ha(b.versione_id), inArrivo = !off && !S.ospite && Off.scarica_.has(b.versione_id)
