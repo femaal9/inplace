@@ -1,6 +1,6 @@
 // Bounces offline e ascolto senza scatti (09/11, Matteo: a un amico in macchina col Bluetooth andava a scatti).
 // Tre pezzi:
-// - Off: progetti, brani e Preferiti "disponibili offline", come su Spotify/untitled. I file stanno nel dispositivo
+// - Off: progetti, brani e Preferiti "disponibili offline". I file stanno nel dispositivo
 //   (Cache Storage, per ogni dispositivo la sua scelta), con la copia della libreria e le copertine: senza rete si apre
 //   l'app e suonano i brani scaricati.
 // - Leggere: copia MP3 320 (worker leggero.js) fatta dal dispositivo quando scarica un brano per l'offline: resta solo

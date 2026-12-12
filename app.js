@@ -1,4 +1,4 @@
-// Bounces: Inediti online (23/10), stessa grafica Spotify. Libreria a sinistra (progetti, autori, cartelle),
+// Bounces: Inediti online (23/10). Libreria a sinistra (progetti, autori, cartelle),
 // pagine progetto / autore / Preferiti come album e playlist, pannello "in riproduzione" a destra, player sotto.
 // I dati stanno nel Dropbox di chi la usa: api() e i caricamenti sono in archivio.js, qui c'è solo l'interfaccia.
 // Gli autori vengono dai titoli: "TITOLO - Interprete (Autore, Autore)"; "(DEMO V2)" è un'etichetta, non un autore.
@@ -8,11 +8,14 @@
 const $ = (s, el = document) => el.querySelector(s)
 const $$ = (s, el = document) => [...el.querySelectorAll(s)]
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+// contatto per privacy, cancellazioni e segnalazioni (check legale 10/12): compare nella pagina di chi ascolta e in privacy.html
+const CONTATTO = 'info.inplaceapp@gmail.com'
 const AUDIO_EXT = /\.(wav|mp3|m4a|aac|flac|ogg|aiff?|aifc|caf)$/i
 const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 
 const IC = {
   ingranaggio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  recenti: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h3l2-6 4 12 3-9 2 3h4"/></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M7.05 3.6A1 1 0 0 0 5.5 4.47v15.06a1 1 0 0 0 1.55.87l12.04-7.53a1 1 0 0 0 0-1.74z"/></svg>',
   pausa: '<svg viewBox="0 0 24 24"><rect x="5.5" y="4" width="4.5" height="16" rx="1"/><rect x="14" y="4" width="4.5" height="16" rx="1"/></svg>',
   prec: '<svg viewBox="0 0 24 24"><path d="M6 4h2v16H6zM19 5v14a1 1 0 0 1-1.5.86L9 12.86a1 1 0 0 1 0-1.72l8.5-7A1 1 0 0 1 19 5z"/></svg>',
@@ -35,14 +38,15 @@ const IC = {
   giu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
   indietro: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
   cerca: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>',
-  libreria: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 3v18M9 3v18M14 4l6 16"/></svg>',
-  cuore: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20s-7.5-4.6-9.2-9.3C1.6 7.4 3.7 4 7.2 4c2 0 3.5 1.1 4.8 2.8C13.3 5.1 14.8 4 16.8 4c3.5 0 5.6 3.4 4.4 6.7C19.5 15.4 12 20 12 20z"/></svg>',
-  cuorePieno: '<svg viewBox="0 0 24 24"><path d="M12 20.5s-7.8-4.7-9.6-9.6C1.1 7.2 3.4 3.5 7.2 3.5c2 0 3.6 1 4.8 2.6 1.2-1.6 2.8-2.6 4.8-2.6 3.8 0 6.1 3.7 4.8 7.4-1.8 4.9-9.6 9.6-9.6 9.6z"/></svg>',
+  libreria: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.5"/><rect x="3" y="15" width="18" height="5" rx="1.5"/><path d="M6 12h12" stroke-linecap="round"/></svg>',  // 11/12: l'icona a barre era quella di Spotify
+  // Preferiti con la stella (11/12): il cuore "Mi piace" era di Spotify. I nomi restano cuore/cuorePieno
+  cuore: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3.2l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 16.6l-5.3 2.9 1.1-5.9-4.4-4.1 6-.8z"/></svg>',
+  cuorePieno: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.2l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 16.6l-5.3 2.9 1.1-5.9-4.4-4.1 6-.8z"/></svg>',
   orologio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   cartella: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg>',
   pannello: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg>',
   matita: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
-  // disponibile offline (09/11): freccia giù nel tondo, come su Spotify
+  // disponibile offline (09/11): freccia giù nel tondo
   offline: '<svg viewBox="0 0 24 24"><path d="M12 1.5a10.5 10.5 0 1 0 0 21 10.5 10.5 0 0 0 0-21zm4.7 11.2-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4l2.3 2.3V7a1 1 0 1 1 2 0v6.6l2.3-2.3a1 1 0 0 1 1.4 1.4z"/></svg>',
   offlineVuoto: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.6"/><path d="M12 7.2v9M8.2 12.6 12 16.4l3.8-3.8"/></svg>',
   mano: '<svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>',
@@ -56,6 +60,8 @@ function tempo(s) {
   return h ? `${h}:${due(m)}:${due(s % 60)}` : `${m}:${due(s % 60)}`
 }
 const minuti = s => s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min` : `${Math.max(1, Math.round(s / 60))} min`
+// colonna "Aggiunto" dei brani: il giorno preciso, non "3 sett. fa" (12/12, Matteo)
+const giornoPreciso = t => t ? new Date(t * 1000).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
 function quando(t) {
   if (!t) return ''
   const d = new Date(t * 1000), oggi = new Date(), giorni = Math.round((new Date(oggi.toDateString()) - new Date(d.toDateString())) / 864e5)
@@ -275,6 +281,7 @@ async function mostra() {
       S.ospite = { chiave: arg, scheda: d.m || null, lib: libOspite(scheda), k: null, commenti: null }
       S.lib = null; S.coda = []; S.i = -1; S.pann = null
       commentiOspite()
+      if (Dbx.collegato()) setTimeout(() => aggiungiCondiviso('auto'), 0)  // dopo il primo disegno della pagina
     }
   } else {
     if (S.ospite) { S.ospite = null; S.lib = null; A.pause(); S.coda = []; S.i = -1 }
@@ -292,10 +299,10 @@ window.addEventListener('hashchange', mostra)
 function benvenuto(msg = '') {
   document.body.classList.add('fuori')
   $('#principale').innerHTML = `<div class="benvenuto">
-    <div class="logo-grande">BOUNCES</div>
-    <h1>Tutti i tuoi bounce, in un posto solo.</h1>
+    <div class="logo-grande">IN PLACE</div>
+    <h1>Tutti i tuoi bounce, al loro posto.</h1>
     <p>Progetti, versioni, commenti al minuto e link d'ascolto per gli artisti. I file restano nel tuo Dropbox,
-      in una cartella tutta per Bounces: l'app non vede nient'altro.</p>
+      in una cartella tutta per In Place: l'app non vede nient'altro.</p>
     ${msg ? `<p class="muted">${esc(msg)}</p>` : ''}
     <button class="btn pieno grande" data-az="entra">Collega Dropbox</button></div>`
 }
@@ -349,6 +356,10 @@ function disegnaLibreria(dove = $('#lib-lista')) {
   if (S.filtro === 'autori') {
     html = S.autori.map(a => `<a class="voce ${vista === 'autore' && arg === a.chiave ? 'attiva' : ''} ${S.contesto === 'autore:' + a.chiave && c ? 'suona' : ''}" href="#/autore/${encodeURIComponent(a.chiave)}">
       ${avatarHtml(a)}<span class="vt"><b>${esc(a.nome)}</b><small>Autore · ${nBrani(a.brani.length)}</small></span></a>`).join('')
+  } else if (S.filtro === 'condivisi') {
+    html = (S.lib.condivisi || []).map(c => `<a class="voce ${vista === 'ascolta' && arg === c.k ? 'attiva' : ''}" href="#/ascolta/${esc(c.k)}">
+      <div class="cover sf-${Math.min(10, Math.max(1, parseInt(c.sfondo) || 1))}"></div><span class="vt"><b>${esc(c.titolo || 'Progetto')}</b><small>Condiviso${c.artista ? ' · ' + esc(c.artista) : ''}${c.n ? ' · ' + nBrani(+c.n || 0) : ''}</small></span></a>`).join('')
+      || '<p class="muted" style="padding:8px">Qui finiscono i progetti che altri produttori ti condividono. Apri il loro link d’ascolto e premi «Aggiungi a Condivisi».</p>'
   } else if (S.filtro === 'cartelle') {
     html = S.lib.cartelle.map(f => `<a class="voce ${vista === 'cartella' && +arg === f.id ? 'attiva' : ''}" href="#/cartella/${f.id}">
       <div class="cover cartella">${IC.cartella}</div><span class="vt"><b>${esc(f.titolo)}</b><small>Cartella · ${f.n === 1 ? '1 progetto' : (f.n || 0) + ' progetti'}</small></span></a>`).join('')
@@ -381,11 +392,11 @@ function cardAutore(a) {
 }
 const suonaCtx = ctx => S.contesto === ctx && S.coda[S.i] && !A.paused
 
-function tracklist(brani, { multi = false, ordinabile = false } = {}) {
+function tracklist(brani, { multi = false, ordinabile = false, onda = false } = {}) {
   if (!brani.length) return ''
-  return `<div class="tl ${multi ? 'multi' : ''} ${ordinabile ? 'ordinabile' : ''}">
+  return `<div class="tl ${multi ? 'multi' : ''} ${ordinabile ? 'ordinabile' : ''} ${onda ? 'con-onda' : ''}">
     <div class="tl-testa"><span>#</span><span>Titolo</span>${multi ? '<span class="prog">Progetto</span>' : ''}<span class="ver">Versione</span><span class="nasc">BPM</span><span class="nasc">Tonalità</span><span class="nasc2">Aggiunto</span><span></span><span class="dx">${IC.orologio}</span><span></span></div>
-    ${brani.map((b, i) => rigaBrano(b, i, multi, ordinabile)).join('')}</div>`
+    ${brani.map((b, i) => rigaBrano(b, i, multi, ordinabile, onda)).join('')}</div>`
 }
 // rinominare un brano direttamente nella lista: il titolo diventa un campo (Invio salva, Esc annulla)
 function rinominaInRiga(bid) {
@@ -466,7 +477,7 @@ const STATI_UI = ['demo', 'prod', 'rec', 'premix', 'mix', 'master']
 const sceltaStato = (vid, stato) => vid ? `<span class="stato" data-s="${stato || ''}"><span>${stato ? stato.toUpperCase() : '—'}</span><select class="stato-sel" data-stato-v="${vid}" title="Stato">
   <option value="">—</option>${STATI_UI.map(s => `<option value="${s}" ${s === stato ? 'selected' : ''}>${s.toUpperCase()}</option>`).join('')}</select></span>` : ''
 
-function rigaBrano(b, i, multi, ordinabile) {
+function rigaBrano(b, i, multi, ordinabile, onda = false) {
   const x = S.info.get(b.id), p = S.perId.get(b.progetto_id), c = S.coda[S.i]
   const ora = c && c.bid === b.id, suona = ora && !A.paused
   const sotto = [maiu(b.artista || x.interprete), x.autori.join(', ')].filter(Boolean).join(' · ')
@@ -475,12 +486,12 @@ function rigaBrano(b, i, multi, ordinabile) {
   const off = !S.ospite && b.audio && Off.ha(b.versione_id), inArrivo = !off && !S.ospite && Off.scarica_.has(b.versione_id)
   return `<div class="tr ${b.audio ? '' : 'muto'} ${suonabile(b) ? '' : 'spento'} ${ora ? 'ora' : ''} ${S.scelta === b.id ? 'scelta' : ''}" data-b="${b.id}" ${ordinabile ? 'draggable="true"' : ''}>
     <span class="n">${suona ? '<span class="eq"><i></i><i></i><i></i></span>' : `<i>${i + 1}</i>`}${suonabile(b) ? `<button data-az="suona" title="Riproduci">${suona ? IC.pausa : IC.play}</button>` : ''}</span>
-    <span class="tit">${multi ? coverHtml(p, 'mini') : ''}<span class="tt"><span class="riga-titolo"><b>${esc(x.nome)}</b>${S.ospite ? '' : `<button class="matita" data-az="rinomina" title="Rinomina">${IC.matita}</button>`}</span><small>${x.tag ? `<em class="tag">${esc(x.tag)}</em>` : ''}${b.audio ? '' : '<em class="senza">SENZA AUDIO</em>'}${off ? `<span class="off-ic" title="Disponibile offline">${IC.offline}</span>` : inArrivo ? `<span class="off-ic arriva" title="Scarico per l’offline">${IC.offline}</span>` : ''}${esc(sotto)}${S.ospite && bpmKey(b) ? `<span class="bk"> · ${esc(bpmKey(b))}</span>` : ''}</small></span></span>
+    <span class="tit">${multi ? coverHtml(p, 'mini') : ''}<span class="tt"><span class="riga-titolo"><b>${esc(x.nome)}</b>${S.ospite ? '' : `<button class="matita" data-az="rinomina" title="Rinomina">${IC.matita}</button>`}</span><small>${x.tag ? `<em class="tag">${esc(x.tag)}</em>` : ''}${b.audio ? '' : '<em class="senza">SENZA AUDIO</em>'}${off ? `<span class="off-ic" title="Disponibile offline">${IC.offline}</span>` : inArrivo ? `<span class="off-ic arriva" title="Scarico per l’offline">${IC.offline}</span>` : ''}${esc(sotto)}${S.ospite && bpmKey(b) ? `<span class="bk"> · ${esc(bpmKey(b))}</span>` : ''}</small></span>${onda ? ondaMini((versione(b.versione_id) || {}).picchi) : ''}</span>
     ${multi ? `<a class="prog" href="#/progetto/${p.id}">${esc(p.titolo)}</a>` : ''}
     <span class="ver">${S.ospite ? esc(b.etichetta || '') : `<input class="campo ver-num" data-etichetta-v="${b.versione_id}" value="${esc(b.etichetta || '')}" spellcheck="false" title="Numero di versione: scrivi 4 o V4"><span class="ver-et">${esc(b.etichetta || '')}</span>`}${S.ospite ? (b.stato ? ` <em class="stato" data-s="${esc(b.stato)}">${esc(b.stato.toUpperCase())}</em>` : '') : sceltaStato(b.versione_id, b.stato)}</span>
     <span class="nasc ${b.bpm ? '' : 'auto'}">${bpmDi(b) ? Math.round(bpmDi(b)) : ''}</span>
     <span class="nasc ${b.tonalita ? '' : 'auto'}">${esc(keyDi(b))}</span>
-    <span class="nasc2">${quando(b.creato)}</span>
+    <span class="nasc2">${giornoPreciso(b.creato)}</span>
     <button class="cuore ${b.preferito ? 'on' : ''}" data-az="cuore" title="${b.preferito ? 'Togli dai Preferiti' : 'Aggiungi ai Preferiti'}">${b.preferito ? IC.cuorePieno : IC.cuore}</button>
     <span class="dx">${b.ncom ? `<span class="ncom" title="${b.ncom} commenti">${IC.commento}${b.ncom}</span>` : ''}${b.durata ? tempo(b.durata) : ''}</span>
     ${S.ospite ? (p && p.scaricabile && b.url ? `<button class="altro giu" data-az="scarica-o" title="Scarica">${IC.scarica}</button>` : '')
@@ -501,22 +512,46 @@ function disegnaPagina() {
   setTimeout(() => primi.filter(suonabile).slice(0, Avvio.PER_PAGINA).forEach(b => Avvio.prepara(b.versione_id)), 300)
 }
 
-function saluto() {
-  const h = new Date().getHours()
-  return h < 5 ? 'Buonanotte' : h < 13 ? 'Buongiorno' : h < 18 ? 'Buon pomeriggio' : 'Buonasera'
+// home da studio (12/12, Matteo: "ricorda ancora troppo Spotify"): niente scorciatoie e scaffali di copertine.
+// In cima cosa è cambiato (ultime versioni, per giorno), sotto i progetti in lista con l'avanzamento degli stati
+function saluto() { return 'Ultimi bounce' }
+const ORDINE_STATI = ['master', 'mix', 'premix', 'rec', 'prod', 'demo']
+function contaStati(brani) {
+  const m = new Map()
+  for (const b of brani) if (b.stato) m.set(b.stato, (m.get(b.stato) || 0) + 1)
+  return ORDINE_STATI.filter(k => m.has(k)).map(k => [k, m.get(k)])
 }
+const testoStati = c => c.map(([k, n]) => `${n} ${k}`).join(', ')
+const barraStati = (c, tot) => tot ? `<span class="barra-stati">${c.map(([k, n]) => `<i data-s="${k}" style="flex:${n}"></i>`).join('')}${tot > c.reduce((s, x) => s + x[1], 0) ? `<i style="flex:${tot - c.reduce((s, x) => s + x[1], 0)}"></i>` : ''}</span>` : ''
+function ondaMini(picchi) {
+  if (!picchi || !picchi.length) return ''
+  const n = 40, r = []
+  for (let i = 0; i < n; i++) { const v = Math.max(.08, +picchi[Math.floor(i / n * picchi.length)] || 0); const h = Math.max(2, v * 20); r.push(`<rect x="${i * 2.5}" y="${(22 - h) / 2}" width="1.5" height="${h.toFixed(1)}" rx=".75"/>`) }
+  return `<svg class="onda-mini" viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true">${r.join('')}</svg>`
+}
+function rigaProgetto(p) {
+  const bs = braniDi(p.id), c = contaStati(bs), ctx = 'progetto:' + p.id
+  const sotto = [p.artista, nBrani(bs.length), testoStati(c)].filter(Boolean).join(' · ')
+  return `<a class="prog-riga" href="#/progetto/${p.id}">${coverHtml(p)}
+    <span class="pr-t"><b>${p.fissato ? `<span class="pr-fis" title="Fissato">${IC.spillo}</span>` : ''}${esc(p.titolo)}</b><small>${esc(sotto)}</small>${barraStati(c, bs.length)}</span>
+    <span class="pr-q">${quando(p.modificato)}</span>
+    ${bs.some(suonabile) ? `<button class="pv ${suonaCtx(ctx) ? 'suona' : ''}" data-suona="${ctx}" title="Riproduci">${suonaCtx(ctx) ? IC.pausa : IC.play}</button>` : '<span></span>'}</a>`
+}
+const nuovoProgettoRiga = () => `<a class="prog-riga nuova" href="#" data-az="nuovo-progetto"><div class="cover">${IC.piu}</div><span class="pr-t"><b>Nuovo progetto</b><small>o trascina qui una cartella di bounce</small></span></a>`
 
-function pagHome() {
+// home classica (12/12, Matteo): quella di Bounces, saluto + scorciatoie + card. La sceglie il tema ("home": "classica")
+function pagHomeClassica() {
+  const h = new Date().getHours(), ciao = h < 5 ? 'Buonanotte' : h < 13 ? 'Buongiorno' : h < 18 ? 'Buon pomeriggio' : 'Buonasera'
   const tutti = progettiOrdinati(), recenti = S.lib.progetti.slice(0, 8)
-  if (!tutti.length) return `<div class="pagina sopra"><h1 class="saluto">${saluto()}</h1>
+  if (!tutti.length) return `<div class="pagina sopra"><h1 class="saluto">${ciao}</h1>
     <div class="vuoto"><b>Ancora niente qui</b>Trascina una cartella di bounce per creare il primo progetto:
-    i file vanno nel tuo Dropbox, in Applicazioni/Bounces.<br><br>
+    i file vanno nel tuo Dropbox, in Applicazioni/Bounces Studio.<br><br>
     <button class="btn pieno" data-az="nuovo-progetto">Nuovo progetto</button></div></div>`
   const fissati = tutti.filter(p => p.fissato)
   const nuovi = S.lib.brani.slice().sort((a, b) => b.creato - a.creato).slice(0, 5)
   return `<div class="sfondo-alto" style="--c:${coloreDi(recenti[0])}"></div>
   <div class="pagina sopra">
-    <h1 class="saluto">${saluto()}</h1>
+    <h1 class="saluto">${ciao}</h1>
     <div class="scorciatoie">${recenti.map(p => {
       const ctx = 'progetto:' + p.id
       return `<a class="scorciatoia" href="#/progetto/${p.id}">${coverHtml(p)}<b>${esc(p.titolo)}</b>
@@ -532,19 +567,43 @@ function pagHome() {
   ${tracklist(nuovi, { multi: true })}`
 }
 
+function pagHome() {
+  if (temaAttivo()?.disp.home === 'classica') return pagHomeClassica()
+  const tutti = progettiOrdinati()
+  if (!tutti.length) return `<div class="pagina sopra"><h1 class="saluto">${saluto()}</h1>
+    <div class="vuoto"><b>Ancora niente qui</b>Trascina una cartella di bounce per creare il primo progetto:
+    i file vanno nel tuo Dropbox, in Applicazioni/Bounces Studio.<br><br>
+    <button class="btn pieno" data-az="nuovo-progetto">Nuovo progetto</button></div></div>`
+  // quando è arrivata la versione in ascolto di ogni brano (se manca, quando è nato il brano)
+  const oggi = new Date(new Date().toDateString()) / 1000
+  const giorno = b => { const v = versione(b.versione_id); return (v && v.creato) || b.creato || 0 }
+  const ordinati = S.lib.brani.filter(b => b.audio).map(b => [b, giorno(b)]).sort((x, y) => y[1] - x[1]).slice(0, 12)
+  const gruppi = [['Oggi', t => t >= oggi], ['Ieri', t => t >= oggi - 864e2], ['Questa settimana', t => t >= oggi - 6 * 864e2], ['Prima', () => true]]
+  const usati = new Set(), sezioni = []
+  for (const [titolo, f] of gruppi) {
+    const bs = ordinati.filter(([b, t]) => !usati.has(b.id) && f(t)).map(([b]) => b)
+    bs.forEach(b => usati.add(b.id))
+    if (bs.length) sezioni.push(`<div class="pagina giorno"><h3>${titolo}</h3></div>${tracklist(bs, { multi: true, onda: true })}`)
+  }
+  return `<div class="pagina sopra"><h1 class="saluto">${saluto()}</h1></div>
+  ${sezioni.join('')}
+  <div class="pagina"><div class="sezione-t"><h2>Progetti</h2><a href="#/progetti">Tutti</a></div>
+    <div class="prog-lista">${tutti.slice(0, 8).map(rigaProgetto).join('')}${nuovoProgettoRiga()}</div></div>`
+}
+
 function pagProgetti() {
   return `<div class="pagina sopra"><div class="sezione-t"><h2>Tutti i progetti</h2></div>
-    <div class="griglia">${S.lib.progetti.map(card).join('')}</div></div>`
+    <div class="prog-lista">${progettiOrdinati().map(rigaProgetto).join('')}${nuovoProgettoRiga()}</div></div>`
 }
 
 function pagLibreria() {
   // sul telefono la libreria non sta a lato: è una pagina
   const tmp = document.createElement('div')
   disegnaLibreria(tmp)
-  return `<div class="pagina sopra"><div class="sezione-t"><h2>La tua libreria</h2><span class="sez-az"><button class="ic tondo-ic" data-az="impostazioni" title="Impostazioni">${IC.ingranaggio}</button><button class="ic tondo-ic" data-az="crea">${IC.piu}</button></span></div>
+  return `<div class="pagina sopra"><div class="sezione-t"><h2>Libreria</h2><span class="sez-az"><button class="ic tondo-ic" data-az="impostazioni" title="Impostazioni">${IC.ingranaggio}</button><button class="ic tondo-ic" data-az="crea">${IC.piu}</button></span></div>
     <button class="zona-auto" data-az="carica-auto">${IC.piuCerchio}<span><b>Carica bounce</b><small>Li metto io nel progetto giusto, leggendo il nome</small></span></button>
-    <div class="chips" style="margin-bottom:12px">${['progetti', 'autori', 'cartelle'].map(f =>
-      `<button data-az="filtro" data-arg="${f}" class="${S.filtro === f ? 'on' : ''}">${f[0].toUpperCase() + f.slice(1)}</button>`).join('')}</div>
+    <div class="chips" style="margin-bottom:12px">${[['progetti', 'Progetti'], ['autori', 'Autori'], ['condivisi', 'Condivisi']].map(([f, t]) =>
+      `<button data-az="filtro" data-arg="${f}" class="${S.filtro === f ? 'on' : ''}">${t}</button>`).join('')}</div>
     <nav>${tmp.innerHTML}</nav></div>`
 }
 
@@ -610,8 +669,7 @@ function pagProgetto(arg) {
       <div class="info">
         <span class="tipo">Progetto</span>
         <input class="campo titolo-grande" data-progetto="titolo" value="${esc(p.titolo)}" spellcheck="false">
-        <div class="meta"><input class="campo" data-progetto="artista" value="${esc(p.artista)}" placeholder="Artista" spellcheck="false">
-          <span>• ${new Date(p.creato * 1000).getFullYear()} • ${nBrani(brani.length)}${durata ? ', ' + minuti(durata) : ''}${senza ? ` • ${senza} senza audio` : ''}${p.condivisione?.url ? ' • <b class="condiviso">Condiviso</b>' : ''}${p.scaricabile ? ' • <b class="condiviso">Scaricabile</b>' : ''}</span></div>
+        <div class="meta"><span>${new Date(p.creato * 1000).getFullYear()} • ${nBrani(brani.length)}${durata ? ', ' + minuti(durata) : ''}${senza ? ` • ${senza} senza audio` : ''}${p.condivisione?.url ? ' • <b class="condiviso">Condiviso</b>' : ''}${p.scaricabile ? ' • <b class="condiviso">Scaricabile</b>' : ''}</span></div>
       </div>
     </section>
     <div class="dopo-testa" style="--c:${col}">
@@ -630,14 +688,17 @@ function pagProgetto(arg) {
 
 function pagAscolta() {
   const p = S.lib.progetti[0], brani = braniDi(p.id), col = coloreDi(p)
-  return `<section class="testa" style="--c:${col}">${coverHtml(p)}
+  // un produttore con In Place collegato può tenerlo nei suoi "Condivisi" (12/12)
+  const mio = Dbx.collegato(), gia = mio && Archivio.lib && (Archivio.lib.condivisi || []).some(c => c.k === S.ospite.chiave)
+  const barraMio = mio ? `<div class="ospite-mio"><a href="#/" class="btn">${IC.indietro} La tua libreria</a>${gia ? `<span class="muted">Nei tuoi Condivisi · <button class="link-btn" data-az="togli-condiviso">Togli</button></span>` : `<button class="btn pieno" data-az="aggiungi-condiviso">${IC.piu} Aggiungi a Condivisi</button>`}</div>` : ''
+  return barraMio + `<section class="testa" style="--c:${col}">${coverHtml(p)}
       <div class="info"><span class="tipo">Ascolto condiviso</span><h1 class="titolo-grande">${esc(p.titolo)}</h1>
         <div class="meta">${p.artista ? `<b>${esc(p.artista)}</b> • ` : ''}<span>${nBrani(brani.length)}${p.durata ? ', ' + minuti(p.durata) : ''}</span></div></div>
     </section>
     <div class="dopo-testa" style="--c:${col}">
       <div class="azioni">${bottonePlay('progetto:' + p.id, brani)}${p.scaricabile ? `<button class="ic" data-az="scarica-tutti" title="Scarica tutti i brani">${IC.scarica}</button>` : ''}</div>
       ${tracklist(brani)}
-      <p class="nota-ospite">Brani inediti condivisi con BOUNCES. ${p.scaricabile ? 'Puoi scaricarli' : 'Sono qui per l’ascolto'}: non girare il link.</p>
+      <p class="nota-ospite">Brani inediti condivisi con IN PLACE. ${p.scaricabile ? 'Puoi scaricarli per te' : 'Sono qui per l’ascolto'}: non girare il link e non diffonderli senza il permesso dell’autore. <a href="privacy.html" target="_blank" rel="noopener">Privacy e segnalazioni</a></p>
     </div>`
 }
 
@@ -668,7 +729,7 @@ function pagPreferiti() {
     </section>
     <div class="dopo-testa" style="--c:${col}">
       <div class="azioni">${bottonePlay('preferiti', brani)}${brani.length ? bottoneOffline('pref', 0, brani) : ''}</div>
-      ${brani.length ? tracklist(brani, { multi: true }) : '<div class="vuoto"><b>I brani che ti piacciono finiscono qui</b>Premi il cuore su un brano.</div>'}
+      ${brani.length ? tracklist(brani, { multi: true }) : '<div class="vuoto"><b>I tuoi preferiti finiscono qui</b>Premi la stella su un brano.</div>'}
     </div>`
 }
 
@@ -1033,7 +1094,7 @@ function apriPlayer() {
   if (!S.ospite && !(S.pann && S.pann.bid === c.bid)) apriBrano(c.bid, true)
 }
 
-// un brano da una lista: la coda diventa quella lista (come su Spotify)
+// un brano da una lista: la coda diventa quella lista
 function suonaBrano(bid, vid = null) {
   const c = S.coda[S.i]
   if (c && c.bid === bid && (!vid || c.vid === vid)) return A.paused ? A.play() : A.pause()
@@ -1148,7 +1209,7 @@ function disegnaPlayer() {
   $('#pl-loop').classList.toggle('on', S.loop)
   $('#pl-casuale').classList.toggle('on', S.casuale)
   $('#pl-pannello').classList.toggle('on', !!S.pann && !!c && S.pann.bid === c.bid)
-  if (!c) { document.title = 'Bounces'; S.schermo = false; disegnaSchermo(); return }
+  if (!c) { document.title = 'In Place'; S.schermo = false; disegnaSchermo(); return }
   const b = S.perBrano.get(c.bid), p = S.perId.get(c.pid)
   $('#player').style.setProperty('--c', coloreDi(p))
   const x = b ? S.info.get(b.id) : { nome: '', autori: [], interprete: '' }
@@ -1163,7 +1224,7 @@ function disegnaPlayer() {
   const cu = $('#pl-cuore')
   cu.classList.toggle('on', !!(b && b.preferito))
   cu.innerHTML = b && b.preferito ? IC.cuorePieno : IC.cuore
-  document.title = `${A.paused ? '' : '▶ '}${x.nome} · Bounces`
+  document.title = `${A.paused ? '' : '▶ '}${x.nome} · In Place`
   disegnaPunti()
   disegnaSchermo()
   tempi()
@@ -1235,7 +1296,7 @@ $('#schermo').addEventListener('click', e => {
   if (az === 'altro') return menuBrano(0, 0, c.bid)
   if (az === 'dettagli') { S.schermo = false; disegnaSchermo(); return apriBrano(c.bid, true) }
 })
-// sulla barra del player grande ci si sposta col dito (come Spotify)
+// sulla barra del player grande ci si sposta col dito
 ;(() => {
   let giu = false
   const vai = e => { const cv = $('#sc-barra'), c = S.coda[S.i]; if (!cv || !c) return; const r = cv.getBoundingClientRect(); salta(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (A.duration || c.durata || 0)) }
@@ -1274,22 +1335,32 @@ function disegnaOndaPannello() {
   if (!o) return
   const c = S.coda[S.i], qui = c && c.vid === o.vid
   const dur = (qui && A.duration) || o.durata || 0
-  disegnaBarra($('#onda-pn'), dur, qui && dur ? A.currentTime / dur : 0, o.commenti)
+  disegnaBarra($('#onda-pn'), dur, qui && dur ? A.currentTime / dur : 0, o.commenti, o.picchi)
 }
-// barra sottile col pallino, come Spotify (25/10, al posto della waveform): già ascoltato in bianco (verde mentre suona),
-// pallini verdi dei commenti sopra la barra
-function disegnaBarra(cv, dur, fatto, commenti = []) {
+// barra del pannello: la waveform del brano se c'è (11/12, In Place: la barra sottile col pallino era di Spotify),
+// se no la barra sottile. Già ascoltato nel colore scelto, pallini dei commenti sopra
+function disegnaBarra(cv, dur, fatto, commenti = [], picchi = null) {
   if (!cv || !cv.clientWidth) return
   const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr) }
   const g = cv.getContext('2d')
   g.setTransform(dpr, 0, 0, dpr, 0, 0)
   g.clearRect(0, 0, w, h)
-  const verde = colore('--verde'), r = 6, y = h - r - 2, x0 = r, lung = w - 2 * r, x = x0 + lung * Math.min(1, Math.max(0, fatto))
+  const verde = colore('--verde'), spento = temaAttivo() ? colore('--spento') : 'rgba(255,255,255,.28)', r = 6, y = h - r - 2, x0 = r, lung = w - 2 * r, x = x0 + lung * Math.min(1, Math.max(0, fatto))
   const linea = (da, a, col) => { g.fillStyle = col; g.beginPath(); g.roundRect(da, y - 2, Math.max(0, a - da), 4, 2); g.fill() }
-  linea(x0, x0 + lung, 'rgba(255,255,255,.3)')
-  linea(x0, x, A.paused ? '#fff' : verde)
-  if (fatto > 0) { g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill() }
+  if (picchi && picchi.length) {
+    const alto = h - 12, n = Math.max(20, Math.floor(lung / 4)), passo = lung / n
+    for (let i = 0; i < n; i++) {
+      const v = picchi[Math.min(picchi.length - 1, Math.floor(i / n * picchi.length))] || 0
+      const hh = Math.max(2, v * alto), bx = x0 + i * passo
+      g.fillStyle = bx + passo / 2 <= x ? verde : spento
+      g.beginPath(); g.roundRect(bx, 10 + (alto - hh) / 2, Math.max(1.5, passo - 1.5), hh, 1); g.fill()
+    }
+  } else {
+    linea(x0, x0 + lung, spento)
+    linea(x0, x, verde)
+  }
+  if (fatto > 0) { g.fillStyle = colore('--testo') || '#fff'; g.beginPath(); g.roundRect(x - 1.5, picchi && picchi.length ? 8 : y - 7, 3, picchi && picchi.length ? h - 10 : 14, 1.5); g.fill() }
   if (!dur) return
   g.fillStyle = verde
   for (const m of commenti || []) {
@@ -1361,7 +1432,7 @@ function sessione(c, x, sub, p, uc) {
   if (chiave === chiaveSessione) return statoSessione()
   chiaveSessione = chiave
   try {
-    MS.metadata = new MediaMetadata({ title: x.nome + (c.etichetta ? ` (${c.etichetta})` : ''), artist: sub, album: p ? p.titolo : 'Bounces',
+    MS.metadata = new MediaMetadata({ title: x.nome + (c.etichetta ? ` (${c.etichetta})` : ''), artist: sub, album: p ? p.titolo : 'In Place',
       artwork: [uc ? { src: uc, sizes: '512x512' } : { src: new URL('icona-512.png', location.href).href, sizes: '512x512', type: 'image/png' }] })
   } catch {}
   statoSessione()
@@ -1397,7 +1468,7 @@ function salta(secondi) {
   if (A.paused) tempi()
 }
 
-// slider alla Spotify (tempo e volume): si clicca o si trascina
+// slider (tempo e volume): si clicca o si trascina
 function slider(el, al) {
   const f = e => { const r = el.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) }
   el.addEventListener('pointerdown', e => { el.classList.add('giu'); el.setPointerCapture(e.pointerId); al(f(e)) })
@@ -1441,7 +1512,7 @@ slider($('#barra-volume'), volume)
 })()
 
 $('#pl-play').addEventListener('click', () => { if (S.coda[S.i]) A.paused ? A.play() : A.pause() })
-// indietro va sempre al brano prima (25/10, Matteo: col "ricomincia dopo 3 s" di Spotify sembrava rotto); dal primo ricomincia
+// indietro va sempre al brano prima (25/10, Matteo: col "ricomincia dopo 3 s" sembrava rotto); dal primo ricomincia
 function indietro() { S.i > 0 ? vai(S.i - 1) : salta(0) }
 $('#pl-prec').addEventListener('click', indietro)
 $('#pl-succ').addEventListener('click', prossimo)
@@ -1479,7 +1550,7 @@ $('#player').addEventListener('click', e => {
 // barra in alto sul telefono: freccia Indietro fuori dalle schede principali, ricerca solo nella scheda Cerca
 function barraTelefono() {
   const { vista } = rotta()
-  const radice = ['', 'cerca', 'libreria'].includes(vista) || S.ospite
+  const radice = ['', 'cerca', 'libreria', 'preferiti'].includes(vista) || S.ospite
   $('#indietro').hidden = radice
   document.body.classList.toggle('su-cerca', vista === 'cerca')
 }
@@ -1571,7 +1642,7 @@ function menuBrano(x, y, bid) {
     { testo: 'Elimina brano', az: 'm-elimina', pericolo: true },
   ], { bid })
 }
-const OSPITE_PUO = new Set(['suona', 'chiudi-menu', 'entra', 'scarica-o', 'scarica-tutti', 'salva-file'])
+const OSPITE_PUO = new Set(['suona', 'chiudi-menu', 'entra', 'scarica-o', 'scarica-tutti', 'salva-file', 'aggiungi-condiviso', 'togli-condiviso'])  // aggiungi-condiviso: solo con Dropbox collegato (controllato dentro)
 document.addEventListener('contextmenu', e => {
   if (S.ospite) return e.preventDefault()  // niente "Salva audio con nome" dal tasto destro
   const r = e.target.closest('.tr')
@@ -1874,7 +1945,7 @@ async function importaInediti() {
   const gia = new Set(Archivio.lib.progetti.map(p => p.origine).filter(Boolean))
   const nuovi = lib.progetti.filter(p => !gia.has('inediti:' + p.id))
   if (!nuovi.length) return avviso('Da Inediti è già tutto qui')
-  if (!confirm(`Porto in Bounces ${nuovi.length} progetti da Inediti? L'audio che c'è va nel tuo Dropbox.`)) return
+  if (!confirm(`Porto su In Place ${nuovi.length} progetti da Inediti? L'audio che c'è va nel tuo Dropbox.`)) return
   const ridotti = p => p && p.length ? Array.from({ length: Math.min(400, p.length) }, (_, i) => {
     const k = p.length / Math.min(400, p.length)
     return Math.round(Math.max(...p.slice(Math.floor(i * k), Math.max(Math.floor(i * k) + 1, Math.floor((i + 1) * k)))) * 100) / 100
@@ -2092,7 +2163,7 @@ $('#principale').addEventListener('drop', async e => {
 })()
 
 // --- clic ---
-// su una riga: un clic seleziona, doppio clic suona (come Spotify); sul telefono basta un tocco
+// su una riga: un clic seleziona, doppio clic suona; sul telefono basta un tocco
 document.addEventListener('dblclick', e => {
   const r = e.target.closest('.tr')
   if (!r || e.target.closest('button, a, select, input')) return
@@ -2129,6 +2200,8 @@ document.addEventListener('click', async e => {
       case 'condividi': return condividi(pid)
       case 'scaricabile': {
         const on = !S.perId.get(pid).scaricabile
+        // check legale 10/12: chi ha il link si tiene i WAV originali e li può girare; "Interrompi" non li riprende
+        if (on && !confirm('Chi ha il link potrà scaricare i WAV originali e girarli ad altri: interrompere la condivisione non toglie le copie già scaricate.\n\nFallo solo per brani tuoi, o se l’artista o l’etichetta sono d’accordo. Permetti il download?')) return
         await api('PATCH', `/api/progetti/${pid}`, { scaricabile: on ? 1 : 0 })
         avviso(on ? 'Chi ha il link ora può scaricare i brani' : 'Dal link non si scarica più')
         return ricarica()
@@ -2188,6 +2261,8 @@ document.addEventListener('click', async e => {
       case 'nuova-cartella': return nuovaCartella()
       case 'carica-auto': return scegliAudio(true, f => caricaBrani(null, f))
       case 'filtro': S.filtro = arg; return ridisegna()
+      case 'aggiungi-condiviso': return aggiungiCondiviso()
+      case 'togli-condiviso': return aggiungiCondiviso('togli')
       case 'ordine-lib': {
         e.preventDefault()
         const r = t.getBoundingClientRect()
@@ -2371,9 +2446,10 @@ $('#pl-commenta').innerHTML = IC.commento
 $('#pl-commenta').addEventListener('click', e => { e.stopPropagation(); finestraCommento() })
 $('#pl-cuore').innerHTML = IC.cuore
 const schede = $$('#schede a span')
-schede[0].innerHTML = IC.casa
-schede[1].innerHTML = IC.cerca
-schede[2].innerHTML = IC.libreria
+schede[0].innerHTML = IC.recenti
+schede[1].innerHTML = IC.libreria
+schede[2].innerHTML = IC.cuore
+schede[3].innerHTML = IC.cerca
 let volIniziale = 1
 try { const v = localStorage.getItem('inediti-volume'); if (v !== null) volIniziale = +v } catch {}
 volume(volIniziale)
@@ -2388,6 +2464,128 @@ $('#account').addEventListener('click', e => {
     { testo: 'Scollega Dropbox', az: 'esci' },
   ])
 })
+
+// colore dell'app (11/12): ognuno sceglie il suo in Impostazioni, per dispositivo. Si parte dal bianco.
+// Tavolozza chiusa: tutti si leggono sul nero e col testo nero sopra; niente verde Spotify né arancione
+const ACCENTI = [['bianco', 'Bianco', '#F2F2F2'], ['giallo', 'Giallo', '#FFD23F'], ['lilla', 'Lilla', '#B79CFF'], ['azzurro', 'Azzurro', '#5EC8FF'],
+  ['rosa', 'Rosa', '#FF6B9A'], ['rosso', 'Rosso', '#FF4D4D'], ['blu', 'Blu', '#6E8BFF'], ['turchese', 'Turchese', '#2EC4B6']]
+function applicaColore() {
+  const t = temaAttivo(), scelto = Imp.get('colore', 'bianco')
+  const c = scelto === 'tema' && t && t.colori.accento ? t.colori.accento : (ACCENTI.find(x => x[0] === scelto) || ACCENTI[0])[2]
+  document.documentElement.style.setProperty('--acc', c)
+  document.documentElement.style.setProperty('--su-acc', luce(c) > .3 ? '#000' : '#fff')
+}
+
+// temi (12/12, Matteo): In Place ha il suo aspetto, ma chi vuole carica un file .inplace-tema (JSON, formato in temi/LEGGIMI.md):
+// colori (anche chiari), font (anche incorporati nel file), forme, disposizione e, per chi vuole, CSS libero.
+// Resta su questo dispositivo. Il CSS libero non può caricare niente da fuori: lo blocca la CSP della pagina
+const TEMA_COLORI = { sfondo: '--nero', superficie: '--riq', carta: '--carta', hover: '--hover', hover2: '--hover2', campo: '--campo', testo: '--testo', tenue: '--tenue', spento: '--spento', linee: '--linea' }
+const TEMA_SCELTE = { libreria: ['sinistra', 'destra'], player: ['basso', 'alto'], progetti: ['lista', 'griglia'], densita: ['comoda', 'compatta'],
+  superficie: ['unica', 'riquadri'], home: ['ultimi', 'classica'], tasti: ['squadrati', 'tondi'], copertina: ['piccola', 'grande'], play: ['accento', 'testo'] }
+const FONT_SISTEMA = '-apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif'
+function luce(h) {
+  if (h.length === 4) h = '#' + [...h.slice(1)].map(c => c + c).join('')
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+  return .2126 * r + .7152 * g + .0722 * b
+}
+const contrasto = (a, b) => { const [x, y] = [luce(a), luce(b)].sort((m, n) => n - m); return (x + .05) / (y + .05) }
+// tutto quello che arriva dal file si controlla: colori #rgb/#rrggbb, nomi di font semplici, scelte note, font solo come data:font
+function leggiTema(t) {
+  if (!t || typeof t !== 'object' || t['inplace-tema'] !== 1) throw new Error('Non è un file tema di In Place')
+  const colore = v => typeof v === 'string' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v) ? v : null
+  const nomeFont = v => typeof v === 'string' && /^[\p{L}\p{N} -]{1,40}$/u.test(v.trim()) ? v.trim() : null
+  const ok = { nome: String(t.nome || 'Tema').slice(0, 40), colori: {}, font: {}, disp: {}, incorporati: [] }
+  for (const k of [...Object.keys(TEMA_COLORI), 'accento']) { const c = colore(t.colori && t.colori[k]); if (c) ok.colori[k] = c }
+  const testo = ok.colori.testo || '#ffffff', fondo = ok.colori.superficie || '#121212'
+  if (contrasto(testo, fondo) < 4.5) throw new Error('Testo e superficie del tema hanno poco contrasto: non si leggerebbe')
+  // "titoli": { font, peso } è il formato della prima versione: vale ancora
+  const f = t.font || {}, vecchi = t.titoli || {}
+  const ft = nomeFont(f.titoli || vecchi.font), fx = nomeFont(f.testo)
+  if (ft) ok.font.titoli = ft
+  if (fx) ok.font.testo = fx
+  const peso = f.pesoTitoli ?? vecchi.peso
+  if (Number.isFinite(peso)) ok.font.peso = Math.round(Math.min(900, Math.max(300, peso)) / 100) * 100
+  if (Number.isFinite(f.dimensione)) ok.font.dimensione = Math.min(18, Math.max(12, Math.round(f.dimensione)))
+  for (const x of (Array.isArray(t.fontIncorporati) ? t.fontIncorporati : []).slice(0, 6)) {
+    const nome = x && nomeFont(x.nome), file = x && typeof x.file === 'string' ? x.file : ''
+    if (!nome || !/^data:(font\/(woff2|woff|ttf|otf)|application\/(font-woff2?|x-font-ttf|octet-stream));base64,[A-Za-z0-9+/]+=*$/.test(file)) continue
+    const pesoF = typeof x.peso === 'string' && /^\d{3}( \d{3})?$/.test(x.peso) ? x.peso : Number.isFinite(x.peso) ? String(x.peso) : '400'
+    ok.incorporati.push({ nome, file, peso: pesoF, stile: x.stile === 'italic' ? 'italic' : 'normal' })
+  }
+  const d = t.disposizione || t  // nella prima versione superficie/tasti/copertina/play stavano in cima
+  for (const [k, valori] of Object.entries(TEMA_SCELTE)) ok.disp[k] = valori.includes(d[k]) ? d[k] : valori[0]
+  if (typeof t.css === 'string' && t.css.trim()) {
+    if (t.css.length > 100000) throw new Error('Il CSS del tema è troppo lungo')
+    ok.css = t.css
+  }
+  return ok
+}
+const temaAttivo = () => { try { const t = JSON.parse(memo.get('inplace-tema')); return t && t.disp ? t : null } catch { return null } }
+const fontCaricati = []
+function applicaTema() {
+  const t = temaAttivo(), st = document.documentElement.style
+  for (const [k, v] of Object.entries(TEMA_COLORI)) t && t.colori[k] ? st.setProperty(v, t.colori[k]) : st.removeProperty(v)
+  const chiaro = !!t && luce(t.colori.superficie || '#121212') > .4
+  st.setProperty('color-scheme', chiaro ? 'light' : 'dark')
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', (t && (t.colori.sfondo || t.colori.superficie)) || '#000000')
+  const famiglia = f => /^sistema$/i.test(f) ? FONT_SISTEMA : `"${f}", ${FONT_SISTEMA}`
+  const font = (t && t.font) || {}
+  font.titoli ? st.setProperty('--font-titoli', famiglia(font.titoli)) : st.removeProperty('--font-titoli')
+  font.testo ? st.setProperty('--font-testo', famiglia(font.testo)) : st.removeProperty('--font-testo')
+  font.peso ? st.setProperty('--peso-titoli', font.peso) : st.removeProperty('--peso-titoli')
+  font.dimensione ? st.setProperty('--dim-testo', font.dimensione + 'px') : st.removeProperty('--dim-testo')
+  while (fontCaricati.length) document.fonts.delete(fontCaricati.pop())
+  for (const x of (t && t.incorporati) || []) {
+    try { const ff = new FontFace(x.nome, `url(${x.file})`, { weight: x.peso, style: x.stile }); document.fonts.add(ff); fontCaricati.push(ff); ff.load().catch(() => {}) } catch {}
+  }
+  const disp = (t && t.disp) || {}, cl = document.body.classList
+  cl.toggle('tema-riquadri', disp.superficie === 'riquadri')
+  cl.toggle('tema-tasti-tondi', disp.tasti === 'tondi')
+  cl.toggle('tema-copertina-grande', disp.copertina === 'grande')
+  cl.toggle('tema-play-testo', disp.play === 'testo')
+  cl.toggle('tema-lib-destra', disp.libreria === 'destra')
+  cl.toggle('tema-player-alto', disp.player === 'alto')
+  cl.toggle('tema-progetti-griglia', disp.progetti === 'griglia')
+  cl.toggle('tema-compatta', disp.densita === 'compatta')
+  const tab = document.querySelector('#schede a[data-scheda=""]')
+  if (tab && tab.lastChild) tab.lastChild.textContent = disp.home === 'classica' ? 'Home' : 'Ultimi bounce'
+  if (typeof disegnaPagina === 'function' && S.lib) disegnaPagina()
+  let css = document.getElementById('tema-css')
+  if (t && t.css) {
+    if (!css) { css = document.createElement('style'); css.id = 'tema-css'; document.head.append(css) }
+    css.textContent = t.css
+  } else if (css) css.remove()
+  applicaColore()
+}
+function usaTema(grezzo) {
+  const t = grezzo && leggiTema(grezzo)
+  memo.set('inplace-tema', t ? JSON.stringify(t) : null)
+  if (t && t.colori.accento) Imp.set('colore', 'tema')
+  else if (Imp.get('colore') === 'tema') Imp.set('colore', 'bianco')
+  applicaTema()
+  if (typeof disegnaOndaPannello === 'function') disegnaOndaPannello()
+}
+function scegliFileTema() {
+  return new Promise(ok => {
+    const inp = document.createElement('input')
+    inp.type = 'file'
+    inp.accept = '.inplace-tema,.json,application/json'
+    inp.onchange = async () => {
+      const f = inp.files[0]
+      if (!f) return ok(false)
+      try {
+        if (f.size > 3e6) throw new Error('File troppo grande per un tema (massimo 3 MB)')
+        let j
+        try { j = JSON.parse(await f.text()) } catch { throw new Error('Il file non si legge: non è un tema di In Place') }
+        usaTema(j)
+        avviso('Tema “' + temaAttivo().nome + '” attivo')
+        ok(true)
+      } catch (e) { avviso(e.message, true); ok(false) }
+    }
+    inp.click()
+  })
+}
+applicaTema()
 
 // impostazioni (09/11): qualità d'ascolto, offline, spazio. Valgono per questo dispositivo
 async function impostazioni() {
@@ -2406,6 +2604,17 @@ async function impostazioni() {
         <small>Caricando un file con lo stesso titolo di un brano: lo aggiunge alle sue versioni, o fa un altro brano nella lista, distinto dal numero di V. Trascinarlo sopra un brano fa sempre una nuova versione.</small></div>
       <div class="imp"><b>Sul dispositivo</b><small>${nOff ? `${nOff === 1 ? '1 brano' : nOff + ' brani'} offline · ` : 'Niente offline · '}${(spazio / 1e6).toFixed(spazio > 1e9 ? 0 : 1)} MB usati</small>
         ${nOff ? '<button class="btn" data-togli-tutto>Togli tutti i download</button>' : ''}</div>
+      <div class="imp"><b>Colore</b>
+        <div class="imp-colori">${(temaAttivo()?.colori.accento ? [['tema', 'Del tema', temaAttivo().colori.accento], ...ACCENTI] : ACCENTI).map(([k, t, c]) => `<button data-imp="colore" data-val="${k}" class="${k === Imp.get('colore', 'bianco') ? 'on' : ''}" style="--col:${c}" title="${t}" aria-label="${t}"></button>`).join('')}</div>
+        <small>Il colore di tasti, brano in ascolto e waveform. Vale per questo dispositivo.</small></div>
+      <div class="imp"><b>Tema</b>
+        <div class="imp-scelta imp-temi">
+          <button data-tema="" class="${temaAttivo() ? '' : 'on'}">Originale</button>
+          ${temaAttivo() ? `<button class="on" data-tema-mio><i style="--col:${temaAttivo().colori.accento || 'var(--acc)'}"></i>${esc(temaAttivo().nome)}</button>` : ''}
+          <button data-carica-tema>Carica tema…</button>
+        </div>
+        <small>Un file .inplace-tema cambia colori, font e disposizione dell'app. Vale per questo dispositivo; Originale torna all'aspetto di In Place.</small></div>
+      <div class="imp"><b>Privacy e licenze</b><small><a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="LICENSES/README.txt" target="_blank" rel="noopener">Licenze open source</a> (lamejs, LGPL-3.0)</small></div>
       <div class="fondo-modale"><button class="btn pieno" data-ok>Fatto</button></div></div>`
   }
   await disegna()
@@ -2415,8 +2624,11 @@ async function impostazioni() {
     if (b) {
       Imp.set(b.dataset.imp, b.dataset.val)
       if (b.dataset.imp === 'qualita-offline') Off.sincronizza()
+      if (b.dataset.imp === 'colore') { applicaColore(); disegnaOndaPannello() }
       return disegna()
     }
+    if (e.target.closest('[data-tema]')) { usaTema(null); return disegna() }
+    if (e.target.closest('[data-carica-tema]')) { if (await scegliFileTema()) disegna(); return }
     if (e.target.closest('[data-togli-tutto]')) {
       if (!confirm('Togliere tutti i brani scaricati da questo dispositivo? Restano su Dropbox.')) return
       await Off.togliTutto()
@@ -2445,6 +2657,37 @@ window.addEventListener('online', riprovaRete)
 setInterval(riprovaRete, 30000)
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw', e))
 
+// salva il link d'ascolto aperto nei "Condivisi" della propria libreria (su Dropbox, come il resto)
+// "Condivisi": i link d'ascolto di altri produttori finiscono nella propria libreria (su Dropbox, come il resto).
+// auto (12/12, Matteo): basta aprire il link con In Place collegato; non i propri progetti, non quelli tolti a mano
+async function aggiungiCondiviso(modo = 'aggiungi') {
+  const o = S.ospite
+  if (!o || !Dbx.collegato() || !CHIAVE_OK.test(o.chiave)) return
+  const p = o.lib.progetti[0]
+  try {
+    if (!Archivio.lib) await Archivio.apri()
+    if (S.ospite !== o) return
+    const l0 = Archivio.lib, lista = Array.isArray(l0.condivisi) ? l0.condivisi : [], tolti = Array.isArray(l0.condivisi_tolti) ? l0.condivisi_tolti : []
+    const c0 = lista.find(c => c.k === o.chiave), dati = { titolo: p.titolo, artista: p.artista, sfondo: p.sfondo, n: o.lib.brani.length }
+    if (modo === 'auto') {
+      if (o.scheda && l0.progetti.some(x => x.condivisione && x.condivisione.diretto === o.scheda)) return  // è un mio progetto
+      if (tolti.includes(o.chiave)) return
+      if (c0) {  // c'è già: si aggiornano solo titolo e numero di brani, se sono cambiati
+        if (Object.keys(dati).some(k => c0[k] !== dati[k])) Archivio.cambia(l => { const c = (l.condivisi || []).find(x => x.k === o.chiave); if (c) Object.assign(c, dati) }, false)
+        return
+      }
+    }
+    Archivio.cambia(l => {
+      l.condivisi = (Array.isArray(l.condivisi) ? l.condivisi : []).filter(c => c.k !== o.chiave)
+      l.condivisi_tolti = (Array.isArray(l.condivisi_tolti) ? l.condivisi_tolti : []).filter(k => k !== o.chiave)
+      if (modo === 'togli') l.condivisi_tolti.push(o.chiave)
+      else l.condivisi.unshift({ k: o.chiave, ...dati, aggiunto: Math.floor(Date.now() / 1000) })
+    }, false)
+    S.filtro = 'condivisi'
+    avviso(modo === 'togli' ? 'Tolto da Condivisi' : 'Aggiunto ai tuoi Condivisi')
+    disegnaPagina()
+  } catch (e) { if (modo !== 'auto') sbaglio(e) }
+}
 async function leggiScheda(url) {
   if (!soloDropbox(url)) throw new Error('scheda non da Dropbox')
   const r = await fetch(url, { cache: 'no-store' })
@@ -2505,6 +2748,8 @@ async function commentiArtisti() {
 async function commentiOspite() {
   const o = S.ospite
   if (!o || !o.scheda || !Ospiti.attivo()) return
+  // un produttore con In Place collegato commenta col suo nome, senza doverlo scrivere (12/12)
+  if (Dbx.collegato() && !memo.get('bounces-nome-ospite') && memo.get('bounces-nome')) memo.set('bounces-nome-ospite', memo.get('bounces-nome'))
   try {
     o.k = o.k || await Ospiti.chiave(o.scheda)
     const { commenti } = await Ospiti.chiama('commenti?k=' + o.k)
@@ -2528,7 +2773,7 @@ const miei = { get: () => { try { return JSON.parse(memo.get('bounces-miei-comme
 function finestraCommento() {
   const o = S.ospite, c = S.coda[S.i], b = c && S.lib.brani.find(x => x.versione_id === c.vid)
   if (!o || !o.commenti || !b) return
-  if (!b.vr) return avviso('Su questo brano i commenti non sono ancora attivi: chiedi a chi ti ha mandato il link di riaprire Bounces', true)
+  if (!b.vr) return avviso('Su questo brano i commenti non sono ancora attivi: chiedi a chi ti ha mandato il link di riaprire In Place', true)
   const secondi = Math.round(A.currentTime * 10) / 10, nome = memo.get('bounces-nome-ospite') || ''
   const x = S.info.get(b.id)
   chiudiMenu()
@@ -2545,8 +2790,9 @@ function finestraCommento() {
   }
   m.innerHTML = `<div class="titoletto">Commento a ${tempo(secondi)}</div>
     <p>${esc(x ? x.nome : b.titolo)}${b.etichetta ? ' · ' + esc(b.etichetta) : ''}. Chi ti ha mandato il link lo vede nel brano, a questo punto preciso.</p>
+    <p class="muted co-privacy">Nome e commento si salvano sul server di In Place (Cloudflare, UE) finché il link è attivo, al massimo 12 mesi. Puoi cancellarli da qui o scrivendo a ${esc(CONTATTO)}. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>
     <form class="co-form">
-      <input name="nome" placeholder="Il tuo nome" maxlength="40" autocomplete="name" value="${esc(nome)}" ${nome ? 'hidden' : ''}>
+      <input name="nome" placeholder="Nome o soprannome" maxlength="40" autocomplete="name" value="${esc(nome)}" ${nome ? 'hidden' : ''}>
       <input name="testo" placeholder="Scrivi un commento" maxlength="1000" autocomplete="off">
       <div class="fila-c"><button class="btn pieno">Invia</button><button type="button" class="btn" data-co-chiudi>Chiudi</button></div>
     </form>

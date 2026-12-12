@@ -2,40 +2,40 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.dropboxusercontent.com; media-src 'self' blob: https://*.dropboxusercontent.com; connect-src 'self' blob: data: https://api.dropboxapi.com https://content.dropboxapi.com https://*.dropboxusercontent.com https://bounces-3qh.pages.dev">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://*.dropboxusercontent.com; media-src 'self' blob: https://*.dropboxusercontent.com; connect-src 'self' blob: data: https://api.dropboxapi.com https://content.dropboxapi.com https://*.dropboxusercontent.com https://bounces-3qh.pages.dev">
 <!-- maximum-scale=1: su iPhone toccando un campo la pagina non si ingrandisce da sola -->
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="Bounces">
+<meta name="apple-mobile-web-app-title" content="In Place">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icona-180.png">
 <link rel="icon" href="icona-180.png">
-<link rel="stylesheet" href="style.css?v=4dcf1123">
-<title>Bounces</title>
+<link rel="stylesheet" href="style.css?v=8f142542">
+<title>In Place</title>
 </head>
 <body>
-<!-- Bounces (23/10): Inediti messo online. Grafica Spotify; tutti i dati nel Dropbox di chi la usa (archivio.js) -->
+<!-- Bounces (23/10): Inediti messo online. Tutti i dati nel Dropbox di chi la usa (archivio.js) -->
 <header id="barra">
-  <div class="barra-sx"><button id="indietro" class="indietro" title="Indietro" hidden></button><a class="logo" href="#/">BOUNCES</a></div>
+  <div class="barra-sx"><button id="indietro" class="indietro" title="Indietro" hidden></button><a class="logo" href="#/">IN PLACE</a></div>
   <div class="barra-centro">
     <a id="vai-home" class="tondo-scuro" href="#/" title="Home"></a>
-    <label class="cerca"><span id="ic-cerca"></span><input id="cerca" type="search" placeholder="Cosa vuoi ascoltare?" autocomplete="off" spellcheck="false"></label>
+    <label class="cerca"><span id="ic-cerca"></span><input id="cerca" type="search" placeholder="Cerca brani, progetti, autori" autocomplete="off" spellcheck="false"></label>
   </div>
   <div class="barra-dx"><button id="account" class="avatar-account" title="Account" hidden></button></div>
 </header>
 
 <aside id="lato" class="riquadro">
   <div class="lib-testa">
-    <a href="#/libreria" class="lib-titolo"><span id="ic-libreria"></span>La tua libreria</a>
+    <a href="#/libreria" class="lib-titolo"><span id="ic-libreria"></span>Libreria</a>
     <button id="lib-piu" class="ic tondo-ic" title="Crea"></button>
   </div>
   <div class="chips" id="lib-chips">
     <button data-filtro="progetti">Progetti</button>
     <button data-filtro="autori">Autori</button>
-    <button data-filtro="cartelle">Cartelle</button>
+    <button data-filtro="condivisi">Condivisi</button>
   </div>
   <nav id="lib-lista"></nav>
   <!-- 24/10: qualsiasi bounce lasciato qui va nel progetto giusto leggendo il nome (Trilussa non c'è? lo crea) -->
@@ -80,9 +80,10 @@
 </footer>
 
 <nav id="schede">
-  <a href="#/" data-scheda=""><span></span>Home</a>
+  <a href="#/" data-scheda=""><span></span>Ultimi bounce</a>
+  <a href="#/libreria" data-scheda="libreria"><span></span>Progetti</a>
+  <a href="#/preferiti" data-scheda="preferiti"><span></span>Preferiti</a>
   <a href="#/cerca" data-scheda="cerca"><span></span>Cerca</a>
-  <a href="#/libreria" data-scheda="libreria"><span></span>La tua libreria</a>
 </nav>
 
 <div id="caricamenti"></div>
@@ -90,8 +91,8 @@
 <input id="scegli-audio" type="file" accept="audio/*,.wav,.aif,.aiff,.mp3,.m4a,.flac" multiple hidden>
 <input id="scegli-cover" type="file" accept="image/jpeg,image/png,image/webp" hidden>
 <input id="scegli-foto-autore" type="file" accept="image/jpeg,image/png,image/webp" hidden>
-<script src="archivio.js?v=4dcf1123"></script>
-<script src="offline.js?v=4dcf1123"></script>
-<script src="app.js?v=4dcf1123"></script>
+<script src="archivio.js?v=8f142542"></script>
+<script src="offline.js?v=8f142542"></script>
+<script src="app.js?v=8f142542"></script>
 </body>
 </html>

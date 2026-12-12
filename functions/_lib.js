@@ -65,12 +65,19 @@ export async function proprietario(db, k, segreto){
   return !!row && row.owner === await sha("owner:" + segreto);
 }
 
+// i commenti degli artisti si cancellano da soli dopo 12 mesi (privacy.html)
+export const SCADENZA_COMMENTI = 365 * 24 * 3600;
+
 // limite di richieste per rete e per ora; vero = troppe
 export async function limited(db, request, action, max){
   const hour = Math.floor(Date.now() / 3600000);
   const key = await sha(`${action}:${request.headers.get("CF-Connecting-IP") || "?"}:${hour}`);
   const row = await db.prepare("INSERT INTO hits(key, n, hour) VALUES(?, 1, ?) ON CONFLICT(key) DO UPDATE SET n = n + 1 RETURNING n")
     .bind(key, hour).first();
-  if(Math.random() < 0.02) await db.prepare("DELETE FROM hits WHERE hour < ?").bind(hour - 1).run();
+  // pulizia sempre, non a caso (check legale 10/12): impronte IP più vecchie di un'ora, commenti più vecchi di 12 mesi
+  await db.batch([
+    db.prepare("DELETE FROM hits WHERE hour < ?").bind(hour - 1),
+    db.prepare("DELETE FROM commenti WHERE creato < ?").bind(Math.floor(Date.now() / 1000) - SCADENZA_COMMENTI),
+  ]);
   return (row?.n || 0) > max;
 }

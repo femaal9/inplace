@@ -377,7 +377,9 @@ function vistaLibreria() {
   }).sort((a, b) => b.modificato - a.modificato)
   const cartelle = l.cartelle.map(c => ({ ...c, n: l.progetti.filter(p => p.cartella_id === c.id).length }))
     .sort((a, b) => a.titolo.localeCompare(b.titolo, 'it', { sensitivity: 'base' }))
-  return { progetti, cartelle, brani, foto_autori: { ...(l.foto_autori || {}) }, ordine: l.ordine_libreria || 'ascoltati' }
+  // condivisi con me (12/12): link d'ascolto di altri produttori salvati qui; si apre la scheda, sempre aggiornata
+  const condivisi = (Array.isArray(l.condivisi) ? l.condivisi : []).filter(c => c && CHIAVE_OK.test(c.k || ''))
+  return { progetti, cartelle, brani, condivisi, foto_autori: { ...(l.foto_autori || {}) }, ordine: l.ordine_libreria || 'ascoltati' }
 }
 
 function vistaProgetto(pid) {
@@ -842,6 +844,7 @@ async function revocaCondivisione(pid) {
 }
 
 // --- i dati nell'indirizzo del link d'ascolto viaggiano compressi ---
+const CHIAVE_OK = /^[A-Za-z0-9_-]{8,4000}$/  // chiave di un link d'ascolto (base64url)
 async function comprimi(testo) {
   const flusso = new Blob([testo]).stream().pipeThrough(new CompressionStream('deflate-raw'))
   return b64url(await new Response(flusso).arrayBuffer())

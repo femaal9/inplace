@@ -1,6 +1,6 @@
 {
-  "name": "Bounces",
-  "short_name": "Bounces",
+  "name": "In Place",
+  "short_name": "In Place",
   "description": "I tuoi bounce e inediti, nel tuo Dropbox",
   "start_url": "./",
   "scope": "./",
