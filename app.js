@@ -12,6 +12,7 @@ const AUDIO_EXT = /\.(wav|mp3|m4a|aac|flac|ogg|aiff?|aifc|caf)$/i
 const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 
 const IC = {
+  ingranaggio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M7.05 3.6A1 1 0 0 0 5.5 4.47v15.06a1 1 0 0 0 1.55.87l12.04-7.53a1 1 0 0 0 0-1.74z"/></svg>',
   pausa: '<svg viewBox="0 0 24 24"><rect x="5.5" y="4" width="4.5" height="16" rx="1"/><rect x="14" y="4" width="4.5" height="16" rx="1"/></svg>',
   prec: '<svg viewBox="0 0 24 24"><path d="M6 4h2v16H6zM19 5v14a1 1 0 0 1-1.5.86L9 12.86a1 1 0 0 1 0-1.72l8.5-7A1 1 0 0 1 19 5z"/></svg>',
@@ -537,7 +538,7 @@ function pagLibreria() {
   // sul telefono la libreria non sta a lato: è una pagina
   const tmp = document.createElement('div')
   disegnaLibreria(tmp)
-  return `<div class="pagina sopra"><div class="sezione-t"><h2>La tua libreria</h2><button class="ic tondo-ic" data-az="crea">${IC.piu}</button></div>
+  return `<div class="pagina sopra"><div class="sezione-t"><h2>La tua libreria</h2><span class="sez-az"><button class="ic tondo-ic" data-az="impostazioni" title="Impostazioni">${IC.ingranaggio}</button><button class="ic tondo-ic" data-az="crea">${IC.piu}</button></span></div>
     <button class="zona-auto" data-az="carica-auto">${IC.piuCerchio}<span><b>Carica bounce</b><small>Li metto io nel progetto giusto, leggendo il nome</small></span></button>
     <div class="chips" style="margin-bottom:12px">${['progetti', 'autori', 'cartelle'].map(f =>
       `<button data-az="filtro" data-arg="${f}" class="${S.filtro === f ? 'on' : ''}">${f[0].toUpperCase() + f.slice(1)}</button>`).join('')}</div>
