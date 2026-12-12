@@ -43,7 +43,7 @@ Tutti i campi sono facoltativi, tranne `"inplace-tema": 1`. Quelli che mancano r
     "tasti": "squadrati",
     "copertina": "piccola",
     "play": "accento",
-    "home": "ultimi"
+    "home": "progetti"
   },
   "css": ".tr { border-radius: 0; }"
 }
@@ -88,7 +88,7 @@ Il file del tema può pesare al massimo 3 MB.
 | `player` | `basso` o `alto`. Vale solo da computer. |
 | `progetti` | `lista` o `griglia`. |
 | `densita` | `comoda` o `compatta`. |
-| `home` | `ultimi` (Ultimi bounce, la home di In Place) o `classica` (saluto, scorciatoie e card). |
+| `home` | `progetti` (la home di In Place: la lista dei progetti) o `classica` (saluto, scorciatoie e card). |
 | `superficie` | `unica` (una superficie divisa da linee sottili) o `riquadri` (pannelli arrotondati sullo sfondo). |
 | `tasti` | `squadrati` o `tondi`. |
 | `copertina` | `piccola` o `grande`: la copertina in cima a progetto e autore. |

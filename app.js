@@ -15,7 +15,6 @@ const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLow
 
 const IC = {
   ingranaggio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
-  recenti: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h3l2-6 4 12 3-9 2 3h4"/></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M7.05 3.6A1 1 0 0 0 5.5 4.47v15.06a1 1 0 0 0 1.55.87l12.04-7.53a1 1 0 0 0 0-1.74z"/></svg>',
   pausa: '<svg viewBox="0 0 24 24"><rect x="5.5" y="4" width="4.5" height="16" rx="1"/><rect x="14" y="4" width="4.5" height="16" rx="1"/></svg>',
   prec: '<svg viewBox="0 0 24 24"><path d="M6 4h2v16H6zM19 5v14a1 1 0 0 1-1.5.86L9 12.86a1 1 0 0 1 0-1.72l8.5-7A1 1 0 0 1 19 5z"/></svg>',
@@ -34,6 +33,7 @@ const IC = {
   volume: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
   muto: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>',
   altro: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
+  condivisi: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-5 5.5-5s4.9 2 5.5 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.2 14.2c2.3-.2 4 1.5 4.5 4.3"/></svg>',
   casa: '<svg viewBox="0 0 24 24"><path d="M12.5 3.25a1 1 0 0 0-1 0l-7.5 4.4A2 2 0 0 0 3 9.38V20a1 1 0 0 0 1 1h5.5v-6.5h5V21H20a1 1 0 0 0 1-1V9.38a2 2 0 0 0-1-1.73z"/></svg>',
   giu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
   indietro: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
@@ -392,11 +392,11 @@ function cardAutore(a) {
 }
 const suonaCtx = ctx => S.contesto === ctx && S.coda[S.i] && !A.paused
 
-function tracklist(brani, { multi = false, ordinabile = false, onda = false } = {}) {
+function tracklist(brani, { multi = false, ordinabile = false } = {}) {
   if (!brani.length) return ''
-  return `<div class="tl ${multi ? 'multi' : ''} ${ordinabile ? 'ordinabile' : ''} ${onda ? 'con-onda' : ''}">
+  return `<div class="tl ${multi ? 'multi' : ''} ${ordinabile ? 'ordinabile' : ''}">
     <div class="tl-testa"><span>#</span><span>Titolo</span>${multi ? '<span class="prog">Progetto</span>' : ''}<span class="ver">Versione</span><span class="nasc">BPM</span><span class="nasc">Tonalità</span><span class="nasc2">Aggiunto</span><span></span><span class="dx">${IC.orologio}</span><span></span></div>
-    ${brani.map((b, i) => rigaBrano(b, i, multi, ordinabile, onda)).join('')}</div>`
+    ${brani.map((b, i) => rigaBrano(b, i, multi, ordinabile)).join('')}</div>`
 }
 // rinominare un brano direttamente nella lista: il titolo diventa un campo (Invio salva, Esc annulla)
 function rinominaInRiga(bid) {
@@ -477,7 +477,7 @@ const STATI_UI = ['demo', 'prod', 'rec', 'premix', 'mix', 'master']
 const sceltaStato = (vid, stato) => vid ? `<span class="stato" data-s="${stato || ''}"><span>${stato ? stato.toUpperCase() : '—'}</span><select class="stato-sel" data-stato-v="${vid}" title="Stato">
   <option value="">—</option>${STATI_UI.map(s => `<option value="${s}" ${s === stato ? 'selected' : ''}>${s.toUpperCase()}</option>`).join('')}</select></span>` : ''
 
-function rigaBrano(b, i, multi, ordinabile, onda = false) {
+function rigaBrano(b, i, multi, ordinabile) {
   const x = S.info.get(b.id), p = S.perId.get(b.progetto_id), c = S.coda[S.i]
   const ora = c && c.bid === b.id, suona = ora && !A.paused
   const sotto = [maiu(b.artista || x.interprete), x.autori.join(', ')].filter(Boolean).join(' · ')
@@ -486,7 +486,7 @@ function rigaBrano(b, i, multi, ordinabile, onda = false) {
   const off = !S.ospite && b.audio && Off.ha(b.versione_id), inArrivo = !off && !S.ospite && Off.scarica_.has(b.versione_id)
   return `<div class="tr ${b.audio ? '' : 'muto'} ${suonabile(b) ? '' : 'spento'} ${ora ? 'ora' : ''} ${S.scelta === b.id ? 'scelta' : ''}" data-b="${b.id}" ${ordinabile ? 'draggable="true"' : ''}>
     <span class="n">${suona ? '<span class="eq"><i></i><i></i><i></i></span>' : `<i>${i + 1}</i>`}${suonabile(b) ? `<button data-az="suona" title="Riproduci">${suona ? IC.pausa : IC.play}</button>` : ''}</span>
-    <span class="tit">${multi ? coverHtml(p, 'mini') : ''}<span class="tt"><span class="riga-titolo"><b>${esc(x.nome)}</b>${S.ospite ? '' : `<button class="matita" data-az="rinomina" title="Rinomina">${IC.matita}</button>`}</span><small>${x.tag ? `<em class="tag">${esc(x.tag)}</em>` : ''}${b.audio ? '' : '<em class="senza">SENZA AUDIO</em>'}${off ? `<span class="off-ic" title="Disponibile offline">${IC.offline}</span>` : inArrivo ? `<span class="off-ic arriva" title="Scarico per l’offline">${IC.offline}</span>` : ''}${esc(sotto)}${S.ospite && bpmKey(b) ? `<span class="bk"> · ${esc(bpmKey(b))}</span>` : ''}</small></span>${onda ? ondaMini((versione(b.versione_id) || {}).picchi) : ''}</span>
+    <span class="tit">${multi ? coverHtml(p, 'mini') : ''}<span class="tt"><span class="riga-titolo"><b>${esc(x.nome)}</b>${S.ospite ? '' : `<button class="matita" data-az="rinomina" title="Rinomina">${IC.matita}</button>`}</span><small>${x.tag ? `<em class="tag">${esc(x.tag)}</em>` : ''}${b.audio ? '' : '<em class="senza">SENZA AUDIO</em>'}${off ? `<span class="off-ic" title="Disponibile offline">${IC.offline}</span>` : inArrivo ? `<span class="off-ic arriva" title="Scarico per l’offline">${IC.offline}</span>` : ''}${esc(sotto)}${S.ospite && bpmKey(b) ? `<span class="bk"> · ${esc(bpmKey(b))}</span>` : ''}</small></span></span>
     ${multi ? `<a class="prog" href="#/progetto/${p.id}">${esc(p.titolo)}</a>` : ''}
     <span class="ver">${S.ospite ? esc(b.etichetta || '') : `<input class="campo ver-num" data-etichetta-v="${b.versione_id}" value="${esc(b.etichetta || '')}" spellcheck="false" title="Numero di versione: scrivi 4 o V4"><span class="ver-et">${esc(b.etichetta || '')}</span>`}${S.ospite ? (b.stato ? ` <em class="stato" data-s="${esc(b.stato)}">${esc(b.stato.toUpperCase())}</em>` : '') : sceltaStato(b.versione_id, b.stato)}</span>
     <span class="nasc ${b.bpm ? '' : 'auto'}">${bpmDi(b) ? Math.round(bpmDi(b)) : ''}</span>
@@ -503,7 +503,7 @@ function rigaBrano(b, i, multi, ordinabile, onda = false) {
 function disegnaPagina() {
   const { vista, arg } = rotta()
   const pag = S.ospite ? pagAscolta : { '': pagHome, cerca: pagCerca, libreria: pagLibreria, progetti: pagProgetti, progetto: pagProgetto,
-    autore: pagAutore, preferiti: pagPreferiti, cartella: pagCartella }[vista] || pagHome
+    autore: pagAutore, preferiti: pagPreferiti, condivisi: pagCondivisi, cartella: pagCartella }[vista] || pagHome
   $('#principale').innerHTML = pag(arg)
   $('#vai-home').classList.toggle('on', vista === '')
   $$('#schede a').forEach(a => a.classList.toggle('on', a.dataset.scheda === vista))
@@ -514,7 +514,6 @@ function disegnaPagina() {
 
 // home da studio (12/12, Matteo: "ricorda ancora troppo Spotify"): niente scorciatoie e scaffali di copertine.
 // In cima cosa è cambiato (ultime versioni, per giorno), sotto i progetti in lista con l'avanzamento degli stati
-function saluto() { return 'Ultimi bounce' }
 const ORDINE_STATI = ['master', 'mix', 'premix', 'rec', 'prod', 'demo']
 function contaStati(brani) {
   const m = new Map()
@@ -523,12 +522,6 @@ function contaStati(brani) {
 }
 const testoStati = c => c.map(([k, n]) => `${n} ${k}`).join(', ')
 const barraStati = (c, tot) => tot ? `<span class="barra-stati">${c.map(([k, n]) => `<i data-s="${k}" style="flex:${n}"></i>`).join('')}${tot > c.reduce((s, x) => s + x[1], 0) ? `<i style="flex:${tot - c.reduce((s, x) => s + x[1], 0)}"></i>` : ''}</span>` : ''
-function ondaMini(picchi) {
-  if (!picchi || !picchi.length) return ''
-  const n = 40, r = []
-  for (let i = 0; i < n; i++) { const v = Math.max(.08, +picchi[Math.floor(i / n * picchi.length)] || 0); const h = Math.max(2, v * 20); r.push(`<rect x="${i * 2.5}" y="${(22 - h) / 2}" width="1.5" height="${h.toFixed(1)}" rx=".75"/>`) }
-  return `<svg class="onda-mini" viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true">${r.join('')}</svg>`
-}
 function rigaProgetto(p) {
   const bs = braniDi(p.id), c = contaStati(bs), ctx = 'progetto:' + p.id
   const sotto = [p.artista, nBrani(bs.length), testoStati(c)].filter(Boolean).join(' · ')
@@ -567,28 +560,10 @@ function pagHomeClassica() {
   ${tracklist(nuovi, { multi: true })}`
 }
 
+// home (12/12, Matteo): niente più "Ultimi bounce", l'app si apre sui progetti. Il tema può chiedere la home classica
 function pagHome() {
   if (temaAttivo()?.disp.home === 'classica') return pagHomeClassica()
-  const tutti = progettiOrdinati()
-  if (!tutti.length) return `<div class="pagina sopra"><h1 class="saluto">${saluto()}</h1>
-    <div class="vuoto"><b>Ancora niente qui</b>Trascina una cartella di bounce per creare il primo progetto:
-    i file vanno nel tuo Dropbox, in Applicazioni/Bounces Studio.<br><br>
-    <button class="btn pieno" data-az="nuovo-progetto">Nuovo progetto</button></div></div>`
-  // quando è arrivata la versione in ascolto di ogni brano (se manca, quando è nato il brano)
-  const oggi = new Date(new Date().toDateString()) / 1000
-  const giorno = b => { const v = versione(b.versione_id); return (v && v.creato) || b.creato || 0 }
-  const ordinati = S.lib.brani.filter(b => b.audio).map(b => [b, giorno(b)]).sort((x, y) => y[1] - x[1]).slice(0, 12)
-  const gruppi = [['Oggi', t => t >= oggi], ['Ieri', t => t >= oggi - 864e2], ['Questa settimana', t => t >= oggi - 6 * 864e2], ['Prima', () => true]]
-  const usati = new Set(), sezioni = []
-  for (const [titolo, f] of gruppi) {
-    const bs = ordinati.filter(([b, t]) => !usati.has(b.id) && f(t)).map(([b]) => b)
-    bs.forEach(b => usati.add(b.id))
-    if (bs.length) sezioni.push(`<div class="pagina giorno"><h3>${titolo}</h3></div>${tracklist(bs, { multi: true, onda: true })}`)
-  }
-  return `<div class="pagina sopra"><h1 class="saluto">${saluto()}</h1></div>
-  ${sezioni.join('')}
-  <div class="pagina"><div class="sezione-t"><h2>Progetti</h2><a href="#/progetti">Tutti</a></div>
-    <div class="prog-lista">${tutti.slice(0, 8).map(rigaProgetto).join('')}${nuovoProgettoRiga()}</div></div>`
+  return pagLibreria()
 }
 
 function pagProgetti() {
@@ -597,14 +572,37 @@ function pagProgetti() {
 }
 
 function pagLibreria() {
-  // sul telefono la libreria non sta a lato: è una pagina
-  const tmp = document.createElement('div')
-  disegnaLibreria(tmp)
-  return `<div class="pagina sopra"><div class="sezione-t"><h2>Libreria</h2><span class="sez-az"><button class="ic tondo-ic" data-az="impostazioni" title="Impostazioni">${IC.ingranaggio}</button><button class="ic tondo-ic" data-az="crea">${IC.piu}</button></span></div>
+  const tutti = progettiOrdinati(), autori = S.filtro === 'autori'
+  const testa = `<div class="sezione-t"><h2>Progetti</h2><span class="sez-az"><button class="ic tondo-ic" data-az="impostazioni" title="Impostazioni">${IC.ingranaggio}</button><button class="ic tondo-ic" data-az="crea" title="Crea">${IC.piu}</button></span></div>`
+  if (!tutti.length) return `<div class="pagina sopra">${testa}
+    <div class="vuoto"><b>Ancora niente qui</b>Trascina una cartella di bounce per creare il primo progetto:
+    i file vanno nel tuo Dropbox, in Applicazioni/Bounces Studio.<br><br>
+    <button class="btn pieno" data-az="nuovo-progetto">Nuovo progetto</button></div></div>`
+  let lista
+  if (autori) { const tmp = document.createElement('div'); disegnaLibreria(tmp); lista = `<nav>${tmp.innerHTML}</nav>` }
+  else {
+    const pref = preferiti(), ctx = 'preferiti'
+    const rigaPref = pref.length ? `<a class="prog-riga" href="#/preferiti"><div class="cover preferiti">${IC.cuorePieno}</div>
+      <span class="pr-t"><b>Preferiti</b><small>${nBrani(pref.length)}</small></span><span class="pr-q"></span>
+      ${pref.some(suonabile) ? `<button class="pv ${suonaCtx(ctx) ? 'suona' : ''}" data-suona="${ctx}" title="Riproduci">${suonaCtx(ctx) ? IC.pausa : IC.play}</button>` : '<span></span>'}</a>` : ''
+    lista = `<div class="prog-lista">${rigaPref}${tutti.map(rigaProgetto).join('')}${nuovoProgettoRiga()}</div>`
+  }
+  return `<div class="pagina sopra">${testa}
     <button class="zona-auto" data-az="carica-auto">${IC.piuCerchio}<span><b>Carica bounce</b><small>Li metto io nel progetto giusto, leggendo il nome</small></span></button>
-    <div class="chips" style="margin-bottom:12px">${[['progetti', 'Progetti'], ['autori', 'Autori'], ['condivisi', 'Condivisi']].map(([f, t]) =>
-      `<button data-az="filtro" data-arg="${f}" class="${S.filtro === f ? 'on' : ''}">${t}</button>`).join('')}</div>
-    <nav>${tmp.innerHTML}</nav></div>`
+    <div class="chips" style="margin-bottom:8px">${[['progetti', 'Progetti'], ['autori', 'Autori']].map(([f, t]) =>
+      `<button data-az="filtro" data-arg="${f}" class="${(f === 'autori') === autori ? 'on' : ''}">${t}</button>`).join('')}</div>
+    ${lista}</div>`
+}
+
+// Condivisi (12/12): sul telefono è una scheda in basso, al posto dei Preferiti
+function pagCondivisi() {
+  const lista = S.lib.condivisi || []
+  return `<div class="pagina sopra"><div class="sezione-t"><h2>Condivisi</h2></div>
+    ${lista.length ? `<div class="prog-lista">${lista.map(c => `<a class="prog-riga" href="#/ascolta/${esc(c.k)}">
+      <div class="cover sf-${Math.min(10, Math.max(1, parseInt(c.sfondo) || 1))}"></div>
+      <span class="pr-t"><b>${esc(c.titolo || 'Progetto')}</b><small>${esc([c.artista, c.n ? nBrani(+c.n || 0) : ''].filter(Boolean).join(' · ') || 'Condiviso con te')}</small></span>
+      <span class="pr-q">${c.aggiunto ? quando(c.aggiunto) : ''}</span><span></span></a>`).join('')}</div>`
+      : `<div class="vuoto"><b>Ancora niente</b>Qui finiscono i progetti che altri produttori ti condividono: apri il loro link d’ascolto con In Place e si aggiungono da soli.</div>`}</div>`
 }
 
 function pagCerca() {
@@ -1303,6 +1301,43 @@ $('#schermo').addEventListener('click', e => {
   $('#schermo').addEventListener('pointerdown', e => { if (!e.target.closest('#sc-barra')) return; giu = true; $('#sc-barra').classList.add('giu'); e.target.setPointerCapture(e.pointerId); vai(e) })
   $('#schermo').addEventListener('pointermove', e => { if (giu) vai(e) })
   $('#schermo').addEventListener('pointerup', () => { giu = false; $('#sc-barra')?.classList.remove('giu') })
+})()
+
+// player grande: si chiude tirandolo giù col dito (12/12, Matteo: "come Spotify"), oltre che col tasto in alto.
+// Vale solo partendo dall'alto della pagina e con un gesto verticale; la barra del brano e i cursori restano liberi
+;(() => {
+  const el = $('#schermo')
+  let y0 = 0, x0 = 0, t0 = 0, dy = 0, attivo = false, deciso = false
+  const rimetti = anima => { el.style.transition = anima ? 'transform .22s ease-out' : ''; el.style.transform = '' }
+  el.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1 || el.scrollTop > 0 || e.target.closest('#sc-barra, input, select, textarea, .menu')) return
+    y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; t0 = performance.now(); dy = 0; attivo = true; deciso = false
+    el.style.transition = ''
+  }, { passive: true })
+  el.addEventListener('touchmove', e => {
+    if (!attivo) return
+    const ddy = e.touches[0].clientY - y0, ddx = e.touches[0].clientX - x0
+    if (!deciso) {
+      if (Math.abs(ddy) < 8 && Math.abs(ddx) < 8) return
+      deciso = true
+      if (ddy <= 0 || Math.abs(ddx) > Math.abs(ddy)) { attivo = false; return }  // su o di lato: non è per chiudere
+    }
+    dy = Math.max(0, ddy)
+    el.style.transform = `translateY(${dy}px)`
+    if (e.cancelable) e.preventDefault()
+  }, { passive: false })
+  const fine = () => {
+    if (!attivo) return
+    attivo = false
+    const veloce = dy / Math.max(1, performance.now() - t0) > .6
+    if (dy > Math.min(160, innerHeight * .22) || (veloce && dy > 40)) {
+      el.style.transition = 'transform .2s ease-in'
+      el.style.transform = `translateY(${innerHeight}px)`
+      setTimeout(() => { S.schermo = false; disegnaSchermo(); rimetti(false) }, 200)
+    } else if (dy) rimetti(true)
+  }
+  el.addEventListener('touchend', fine)
+  el.addEventListener('touchcancel', fine)
 })()
 
 function disegnaPunti() {
@@ -2446,10 +2481,9 @@ $('#pl-commenta').innerHTML = IC.commento
 $('#pl-commenta').addEventListener('click', e => { e.stopPropagation(); finestraCommento() })
 $('#pl-cuore').innerHTML = IC.cuore
 const schede = $$('#schede a span')
-schede[0].innerHTML = IC.recenti
-schede[1].innerHTML = IC.libreria
-schede[2].innerHTML = IC.cuore
-schede[3].innerHTML = IC.cerca
+schede[0].innerHTML = IC.libreria
+schede[1].innerHTML = IC.condivisi
+schede[2].innerHTML = IC.cerca
 let volIniziale = 1
 try { const v = localStorage.getItem('inediti-volume'); if (v !== null) volIniziale = +v } catch {}
 volume(volIniziale)
@@ -2481,7 +2515,7 @@ function applicaColore() {
 // Resta su questo dispositivo. Il CSS libero non può caricare niente da fuori: lo blocca la CSP della pagina
 const TEMA_COLORI = { sfondo: '--nero', superficie: '--riq', carta: '--carta', hover: '--hover', hover2: '--hover2', campo: '--campo', testo: '--testo', tenue: '--tenue', spento: '--spento', linee: '--linea' }
 const TEMA_SCELTE = { libreria: ['sinistra', 'destra'], player: ['basso', 'alto'], progetti: ['lista', 'griglia'], densita: ['comoda', 'compatta'],
-  superficie: ['unica', 'riquadri'], home: ['ultimi', 'classica'], tasti: ['squadrati', 'tondi'], copertina: ['piccola', 'grande'], play: ['accento', 'testo'] }
+  superficie: ['unica', 'riquadri'], home: ['progetti', 'classica'], tasti: ['squadrati', 'tondi'], copertina: ['piccola', 'grande'], play: ['accento', 'testo'] }
 const FONT_SISTEMA = '-apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif'
 function luce(h) {
   if (h.length === 4) h = '#' + [...h.slice(1)].map(c => c + c).join('')
@@ -2548,7 +2582,7 @@ function applicaTema() {
   cl.toggle('tema-progetti-griglia', disp.progetti === 'griglia')
   cl.toggle('tema-compatta', disp.densita === 'compatta')
   const tab = document.querySelector('#schede a[data-scheda=""]')
-  if (tab && tab.lastChild) tab.lastChild.textContent = disp.home === 'classica' ? 'Home' : 'Ultimi bounce'
+  if (tab && tab.lastChild) tab.lastChild.textContent = disp.home === 'classica' ? 'Home' : 'Progetti'
   if (typeof disegnaPagina === 'function' && S.lib) disegnaPagina()
   let css = document.getElementById('tema-css')
   if (t && t.css) {
