@@ -804,9 +804,5 @@ body.ospite.con-commenti #player.vuoto-pl #pl-commenta { display: none; }
 .co-riga .tempo { background: none; border: 0; color: var(--verde); font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; padding: 3px 0; cursor: pointer; }
 .menu.finestra.commenta-ospite input { text-align: left; }
 
-/* cronometro del play (prova, 12/12) */
-.crono { position: fixed; z-index: 9999; left: 8px; right: 8px; top: calc(env(safe-area-inset-top) + 60px); margin: 0; padding: 8px 10px; border-radius: 8px;
-  background: rgba(0,0,0,.85); color: #ffd23f; font: 11px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap; pointer-events: none; max-height: 40vh; overflow: hidden; }
-
 /* telefono: Impostazioni dalla pagina Libreria (12/12: il tondino dell'account sul telefono non c'è) */
 .sez-az { display: flex; gap: 6px; }
