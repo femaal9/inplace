@@ -1011,3 +1011,16 @@ body.tema-compatta #lato .voce { padding-top: 4px; padding-bottom: 4px; }
   .dopo-testa .azioni .ic svg { width: 25px; height: 25px; }
   textarea.nota-progetto { resize: none; }
 }
+/* telefono, Impostazioni (QA 12/12): gli 8 colori su una riga, bottoni staccati dal testo */
+@media (max-width: 760px) {
+  .imp-colori { gap: 6px; flex-wrap: nowrap; }
+  .imp-colori button { width: auto; flex: 1 1 0; max-width: 40px; aspect-ratio: 1; height: auto; border-radius: 10px; }
+  .imp > .btn { margin-top: 10px; }
+}
+/* brano in ascolto: l'onda che si muove accanto al titolo (12/12, Matteo). Da computer c'è già al posto del numero */
+.eq-tit { display: none; }
+@media (max-width: 760px) {
+  .eq-tit { display: inline-flex; flex: none; height: 14px; margin-right: 2px; }
+  .eq-tit i { background: var(--acc); }
+  .eq-tit.ferma i { animation-play-state: paused; }
+}

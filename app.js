@@ -492,7 +492,7 @@ function rigaBrano(b, i, multi, ordinabile) {
   const off = !S.ospite && b.audio && Off.ha(b.versione_id), inArrivo = !off && !S.ospite && Off.scarica_.has(b.versione_id)
   return `<div class="tr ${b.audio ? '' : 'muto'} ${suonabile(b) ? '' : 'spento'} ${ora ? 'ora' : ''} ${S.scelta === b.id ? 'scelta' : ''}" data-b="${b.id}" ${ordinabile ? 'draggable="true"' : ''}>
     <span class="n">${suona ? '<span class="eq"><i></i><i></i><i></i></span>' : `<i>${i + 1}</i>`}${suonabile(b) ? `<button data-az="suona" title="Riproduci">${suona ? IC.pausa : IC.play}</button>` : ''}</span>
-    <span class="tit">${multi ? coverHtml(p, 'mini') : ''}<span class="tt"><span class="riga-titolo"><b>${esc(x.nome)}</b>${S.ospite ? '' : `<button class="matita" data-az="rinomina" title="Rinomina">${IC.matita}</button>`}</span><small>${x.tag ? `<em class="tag">${esc(x.tag)}</em>` : ''}${b.audio ? '' : '<em class="senza">SENZA AUDIO</em>'}${off ? `<span class="off-ic" title="Disponibile offline">${IC.offline}</span>` : inArrivo ? `<span class="off-ic arriva" title="Scarico per l’offline">${IC.offline}</span>` : ''}${esc(sotto)}${S.ospite && bpmKey(b) ? `<span class="bk"> · ${esc(bpmKey(b))}</span>` : ''}</small></span></span>
+    <span class="tit">${multi ? coverHtml(p, 'mini') : ''}<span class="tt"><span class="riga-titolo">${ora ? `<span class="eq eq-tit ${suona ? '' : 'ferma'}"><i></i><i></i><i></i></span>` : ''}<b>${esc(x.nome)}</b>${S.ospite ? '' : `<button class="matita" data-az="rinomina" title="Rinomina">${IC.matita}</button>`}</span><small>${x.tag ? `<em class="tag">${esc(x.tag)}</em>` : ''}${b.audio ? '' : '<em class="senza">SENZA AUDIO</em>'}${off ? `<span class="off-ic" title="Disponibile offline">${IC.offline}</span>` : inArrivo ? `<span class="off-ic arriva" title="Scarico per l’offline">${IC.offline}</span>` : ''}${esc(sotto)}${S.ospite && bpmKey(b) ? `<span class="bk"> · ${esc(bpmKey(b))}</span>` : ''}</small></span></span>
     ${multi ? `<a class="prog" href="#/progetto/${p.id}">${esc(p.titolo)}</a>` : ''}
     <span class="ver">${S.ospite ? (b.stato ? `<em class="stato" data-s="${esc(b.stato)}">${esc(b.stato.toUpperCase())}</em> ` : '') + esc(b.etichetta || '') /* condivisi: stato e poi versione, a destra (12/12) */ : `<input class="campo ver-num" data-etichetta-v="${b.versione_id}" value="${esc(b.etichetta || '')}" spellcheck="false" title="Numero di versione: scrivi 4 o V4"><span class="ver-et">${esc(b.etichetta || '')}</span>${sceltaStato(b.versione_id, b.stato)}`}</span>
     <span class="nasc ${b.bpm ? '' : 'auto'}">${bpmDi(b) ? Math.round(bpmDi(b)) : ''}</span>
@@ -707,7 +707,7 @@ function pagAscolta() {
         <div class="meta">${p.artista ? `<b>${esc(p.artista)}</b> • ` : ''}<span>${nBrani(brani.length)}${p.durata ? ', ' + minuti(p.durata) : ''}</span></div>${statoMio}</div>
     </section>
     <div class="dopo-testa" style="--c:${col}">
-      <div class="azioni">${bottonePlay('progetto:' + p.id, brani)}${p.scaricabile ? `<button class="ic" data-az="scarica-tutti" title="Scarica tutti i brani">${IC.scarica}</button>` : ''}</div>
+      ${p.scaricabile ? `<div class="azioni"><button class="ic" data-az="scarica-tutti" title="Scarica tutti i brani">${IC.scarica}</button></div>` : ''}  <!-- via il play grande (12/12, Matteo): si tocca il brano -->
       ${tracklist(brani)}
       <p class="nota-ospite">Brani inediti condivisi con In Place. ${p.scaricabile ? 'Puoi scaricarli per te' : 'Sono qui per l’ascolto'}: non girare il link e non diffonderli senza il permesso dell’autore. <a href="privacy.html" target="_blank" rel="noopener">Privacy e segnalazioni</a></p>
     </div>`
@@ -2685,6 +2685,8 @@ async function impostazioni() {
           <button data-carica-tema>Carica tema…</button>
         </div>
         <small>Un file .inplace-tema cambia colori, font e disposizione dell'app. Vale per questo dispositivo; Originale torna all'aspetto di In Place.</small></div>
+      <div class="imp"><b>Dropbox</b><small>Collegato${memo.get('bounces-nome') ? ' come ' + esc(memo.get('bounces-nome')) : ''}. I file restano nel tuo Dropbox, in Applicazioni/Bounces Studio.</small>
+        <button class="btn" data-esci>Scollega Dropbox</button></div>
       <div class="imp"><b>Privacy e licenze</b><small><a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="LICENSES/README.txt" target="_blank" rel="noopener">Licenze open source</a> (lamejs, LGPL-3.0)</small></div>
       <div class="fondo-modale"><button class="btn pieno" data-ok>Fatto</button></div></div>`
   }
@@ -2700,6 +2702,11 @@ async function impostazioni() {
     }
     if (e.target.closest('[data-tema]')) { usaTema(null); return disegna() }
     if (e.target.closest('[data-carica-tema]')) { if (await scegliFileTema()) disegna(); return }
+    // sul telefono il menu dell'account non c'è: si scollega da qui (QA 12/12)
+    if (e.target.closest('[data-esci]')) {
+      if (!confirm('Scollegare Dropbox da questo dispositivo? I tuoi file restano dove sono.')) return
+      await Dbx.esci(); location.hash = '#/'; location.reload(); return
+    }
     if (e.target.closest('[data-togli-tutto]')) {
       if (!confirm('Togliere tutti i brani scaricati da questo dispositivo? Restano su Dropbox.')) return
       await Off.togliTutto()
