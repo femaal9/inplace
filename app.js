@@ -507,7 +507,7 @@ function disegnaPagina() {
     autore: pagAutore, preferiti: pagPreferiti, condivisi: pagCondivisi, cartella: pagCartella }[vista] || pagHome
   $('#principale').innerHTML = pag(arg)
   $('#vai-home').classList.toggle('on', vista === '')
-  $$('#schede a').forEach(a => a.classList.toggle('on', a.dataset.scheda === vista))
+  $$('#schede a').forEach(a => a.classList.toggle('on', a.dataset.scheda === (vista === 'cerca' ? '' : vista)))  // la ricerca parte da Progetti
   // si preparano i primi 10 s dei primi brani della pagina (uno alla volta, dal primo)
   const primi = S.ospite ? S.lib.brani : vista === 'progetto' ? braniDi(+arg) : vista === 'preferiti' ? preferiti() : []
   setTimeout(() => primi.filter(suonabile).slice(0, Avvio.PER_PAGINA).forEach(b => Avvio.prepara(b.versione_id)), 300)
@@ -574,7 +574,7 @@ function pagProgetti() {
 
 function pagLibreria() {
   const tutti = progettiOrdinati(), autori = S.filtro === 'autori'
-  const testa = `<div class="sezione-t"><h2>Progetti</h2><span class="sez-az"><button class="ic tondo-ic" data-az="impostazioni" title="Impostazioni">${IC.ingranaggio}</button><button class="ic tondo-ic" data-az="crea" title="Crea">${IC.piu}</button></span></div>`
+  const testa = `<div class="sezione-t"><h2>Progetti</h2><span class="sez-az"><button class="ic tondo-ic sez-cerca" data-az="cerca-tel" title="Cerca">${IC.cerca}</button><button class="ic tondo-ic" data-az="impostazioni" title="Impostazioni">${IC.ingranaggio}</button><button class="ic tondo-ic" data-az="crea" title="Crea">${IC.piu}</button></span></div>`
   if (!tutti.length) return `<div class="pagina sopra">${testa}
     <div class="vuoto"><b>Ancora niente qui</b>Trascina una cartella di bounce per creare il primo progetto:
     i file vanno nel tuo Dropbox, in Applicazioni/Bounces Studio.<br><br>
@@ -611,8 +611,8 @@ function pagCondivisi() {
 function pagCerca() {
   const testo = $('#cerca').value.trim(), q = norm(testo)
   if (!q) {
-    return `<div class="pagina sopra"><div class="sezione-t"><h2>Sfoglia tutto</h2></div>
-      <div class="sfoglia">${progettiOrdinati().map(p => `<a class="tessera" href="#/progetto/${p.id}" style="--c:${coloreDi(p)}">${esc(p.titolo)}${coverHtml(p)}</a>`).join('')}</div></div>`
+    // 12/12 (Matteo): via "Sfoglia tutto" con le tessere colorate (era Spotify): la lista dei progetti c'è già
+    return `<div class="pagina sopra"><div class="vuoto cerca-vuoto"><b>Cerca nella tua musica</b>Progetti, brani e autori: scrivi un titolo o un nome.</div></div>`
   }
   const progetti = S.lib.progetti.filter(p => norm(p.titolo + ' ' + p.artista).includes(q))
   const autori = S.autori.filter(a => norm(a.nome).includes(q))
@@ -2235,6 +2235,9 @@ document.addEventListener('click', async e => {
     if (inMenu) chiudiMenu()
     switch (az) {
       case 'entra': return Dbx.entra()
+      // telefono: la ricerca parte dalla lente nella pagina Progetti (12/12: niente più scheda Cerca). Il campo va
+      // mostrato e messo a fuoco dentro il tocco, se no iOS non apre la tastiera
+      case 'cerca-tel': { document.body.classList.add('su-cerca'); $('#cerca').focus(); location.hash = '#/cerca'; return }
       case 'condividi': return condividi(pid)
       case 'scaricabile': {
         const on = !S.perId.get(pid).scaricabile
@@ -2502,7 +2505,6 @@ $('#pl-cuore').innerHTML = IC.cuore
 const schede = $$('#schede a span')
 schede[0].innerHTML = IC.libreria
 schede[1].innerHTML = IC.condivisi
-schede[2].innerHTML = IC.cerca
 let volIniziale = 1
 try { const v = localStorage.getItem('inediti-volume'); if (v !== null) volIniziale = +v } catch {}
 volume(volIniziale)

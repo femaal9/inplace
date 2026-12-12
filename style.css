@@ -721,7 +721,7 @@ body.ospite .tr .ver { gap: 8px; color: var(--tenue); font-size: 13px; font-vari
 }
 /* barra in basso (Home, Cerca, La tua libreria): tre colonne uguali, icona e scritta centrate (24/10) */
 @media (max-width: 760px) {
-  #schede { display: grid; grid-template-columns: repeat(3, 1fr); align-items: start; justify-items: center; padding: 8px 0 env(safe-area-inset-bottom); }
+  #schede { display: grid; grid-template-columns: repeat(2, 1fr); align-items: start; justify-items: center; padding: 8px 0 env(safe-area-inset-bottom); }
   #schede a { width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; font-size: 11px; font-weight: 500; }
   #schede a span { display: grid; place-items: center; height: 24px; }
 }
@@ -938,3 +938,10 @@ body.tema-compatta #lato .voce { padding-top: 4px; padding-bottom: 4px; }
 .link-condiviso { display: flex; gap: 8px; margin: 4px 0 14px; }
 .link-condiviso .campo { font-size: 16px; flex: 1; min-width: 0; height: 40px; padding: 0 14px; border-radius: 20px; background: var(--campo); border: 1px solid transparent; }
 .link-condiviso .btn { height: 40px; border-radius: 20px; }
+/* la lente nella pagina Progetti serve solo sul telefono: da computer la ricerca è in alto (12/12) */
+@media (min-width: 761px) { .sez-cerca { display: none; } }
+.cerca-vuoto { margin-top: 8px; }
+/* telefono: nei risultati di ricerca la colonna versione + stato non va stretta (QA 12/12: "PREMIX" tagliato) */
+@media (max-width: 760px) {
+  .risultati-alto .tl .tr, .risultati-alto .tl.multi .tr { grid-template-columns: minmax(0, 1fr) auto 30px; padding: 0 4px 0 12px; }
+}
