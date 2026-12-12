@@ -112,10 +112,47 @@ function coloreTesto(s) {
   return COLORI[h % 10 + 1]
 }
 // copertine: link temporaneo di Dropbox (arriva un attimo dopo: intanto grigio), nei link d'ascolto un link pubblico
-const urlCover = p => !p || !p.cover ? null : p.coverUrl || Off.cover.get(p.cover) || (Archivio.senzaRete ? null : Dbx.linkSubito(p.cover, ridisegnaPresto))
-const coverStile = p => { const u = urlCover(p); return u ? `style="background-image:url('${esc(u)}')"` : '' }
+// copertine (12/12, Matteo: "spesso sono tagliate"): non più la foto originale da Dropbox (MB, arrivava a pezzi), ma la
+// miniatura che fa Dropbox: piccola per le righe, grande per testata e player. Si mostra solo quando è arrivata tutta
+// e resta nel dispositivo (Cache Storage): alla riapertura c'è subito. Se Dropbox non sa farla, si torna alla foto.
+const Mini = {
+  url: new Map(), attesa: new Set(), no: new Set(),
+  get(p, grande) {
+    const k = `${p.cover}|${p.modificato}|${grande ? 'g' : 'p'}`
+    if (this.url.has(k)) return this.url.get(k)
+    if (!this.no.has(p.cover) && !this.attesa.has(k)) { this.attesa.add(k); this.carica(p, grande, k).finally(() => this.attesa.delete(k)) }
+    return this.no.has(p.cover) ? undefined : null
+  },
+  async carica(p, grande, k) {
+    const chiave = new Request(location.origin + location.pathname.replace(/[^/]*$/, '') + '__mini/' + encodeURIComponent(k))
+    let blob = null
+    try { const c = await caches.open('inplace-mini'), x = await c.match(chiave); if (x) blob = await x.blob() } catch {}
+    if (!blob && !Archivio.senzaRete && Dbx.collegato()) {
+      try {
+        const r = await Dbx.contenuto('files/get_thumbnail_v2', { resource: { '.tag': 'path', path: p.cover }, format: 'jpeg', size: grande ? 'w960h640' : 'w256h256', mode: 'bestfit' })
+        blob = await r.blob()
+        try { const c = await caches.open('inplace-mini'); await c.put(chiave, new Response(blob, { headers: { 'Content-Type': 'image/jpeg' } }))
+          for (const v of await c.keys()) { const d = decodeURIComponent(v.url); if (d.includes('__mini/' + p.cover + '|') && d.endsWith('|' + (grande ? 'g' : 'p')) && v.url !== chiave.url) c.delete(v) } } catch {}
+      } catch { this.no.add(p.cover); return ridisegnaPresto() }
+    }
+    if (!blob) return
+    const u = URL.createObjectURL(blob)
+    try { const i = new Image(); i.src = u; await i.decode() } catch {}
+    this.url.set(k, u)
+    ridisegnaPresto()
+  },
+}
+const urlCover = (p, grande = false) => {
+  if (!p || !p.cover) return null
+  if (p.coverUrl) return p.coverUrl
+  if (Off.cover.has(p.cover)) return Off.cover.get(p.cover)
+  const m = Mini.get(p, grande)
+  if (m !== undefined) return m
+  return Archivio.senzaRete ? null : Dbx.linkSubito(p.cover, ridisegnaPresto)
+}
+const coverStile = (p, grande = false) => { const u = urlCover(p, grande); return u ? `style="background-image:url('${esc(u)}')"` : '' }
 const coverClasse = p => p && p.cover ? 'cover' : `cover sf-${Math.min(10, Math.max(1, parseInt(p && p.sfondo) || 1))}`
-const coverHtml = (p, extra = '') => `<div class="${coverClasse(p)} ${extra}" ${coverStile(p)}></div>`
+const coverHtml = (p, extra = '', grande = /sc-cover|pn-cover/.test(extra)) => `<div class="${coverClasse(p)} ${extra}" ${coverStile(p, grande)}></div>`
 // copertina di un progetto condiviso da un altro produttore: la sua foto (link Dropbox, controllato) o la sfumatura
 const coverCondiviso = c => { const u = soloDropbox(c.cover); return u ? `<div class="cover" style="background-image:url('${esc(u)}')"></div>` : `<div class="cover sf-${Math.min(10, Math.max(1, parseInt(c.sfondo) || 1))}"></div>` }
 const iniziali = nome => nome.split(/\s+/).map(x => x[0]).join('').slice(0, 2)
@@ -384,7 +421,7 @@ function disegnaLibreria(dove = $('#lib-lista')) {
 // --- schede e tracklist ---
 function card(p) {
   const ctx = 'progetto:' + p.id
-  return `<a class="card" href="#/progetto/${p.id}"><div class="cw">${coverHtml(p)}
+  return `<a class="card" href="#/progetto/${p.id}"><div class="cw">${coverHtml(p, '', true)}
     ${braniDi(p.id).some(suonabile) ? `<button class="pv ${suonaCtx(ctx) ? 'suona' : ''}" data-suona="${ctx}">${suonaCtx(ctx) ? IC.pausa : IC.play}</button>` : ''}</div>
     <b>${esc(p.titolo)}</b><small>${esc([norm(p.artista) !== norm(p.titolo) && p.artista, nBrani(p.n_brani)].filter(Boolean).join(' · '))}</small></a>`
 }
@@ -675,7 +712,7 @@ function pagProgetto(arg) {
   const durata = brani.reduce((s, b) => s + (b.durata || 0), 0)
   const senza = brani.filter(b => !b.audio).length
   return `<section class="testa" style="--c:${col}">
-      <div class="${coverClasse(p)} cambiabile" ${coverStile(p)} data-az="cover" title="Cambia copertina (o trascinaci un'immagine)"><span class="cambia">Scegli foto</span></div>
+      <div class="${coverClasse(p)} cambiabile" ${coverStile(p, true)} data-az="cover" title="Cambia copertina (o trascinaci un'immagine)"><span class="cambia">Scegli foto</span></div>
       <div class="info">
         <span class="tipo">Progetto</span>
         <input class="campo titolo-grande" data-progetto="titolo" value="${esc(p.titolo)}" spellcheck="false">
@@ -1258,7 +1295,7 @@ function disegnaSchermo() {
   document.body.classList.toggle('schermo-aperto', aperto)
   if (!aperto) { schermoDisegnato = ''; return }
   const b = S.perBrano.get(c.bid), p = S.perId.get(c.pid), x = b ? S.info.get(b.id) : { nome: '', autori: [], interprete: '' }
-  const chiave = [c.vid, A.paused, S.casuale, S.loop, b && b.preferito, p && p.modificato, !!urlCover(p), S.ospite && S.ospite.commenti && commentiQui().length].join('|')
+  const chiave = [c.vid, A.paused, S.casuale, S.loop, b && b.preferito, p && p.modificato, !!urlCover(p, true), S.ospite && S.ospite.commenti && commentiQui().length].join('|')
   if (chiave === schermoDisegnato) return tempiSchermo()  // niente da ridisegnare: solo i tempi
   schermoDisegnato = chiave
   el.style.setProperty('--c', coloreDi(p))
