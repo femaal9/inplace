@@ -974,8 +974,9 @@ body.tema-compatta #lato .voce { padding-top: 4px; padding-bottom: 4px; }
 .ospite-stato svg { width: 15px; height: 15px; }
 .ospite-stato .link-btn { display: inline-flex; align-items: center; gap: 5px; color: var(--testo); font-weight: 600; }
 @media (max-width: 760px) {
-  body.ospite.ospite-collegato { grid-template-rows: calc(56px + env(safe-area-inset-top)) minmax(0, 1fr) var(--player) 56px; grid-template-areas: "barra" "main" "player" "schede"; }
-  body.ospite.ospite-collegato:has(#player.vuoto-pl) { grid-template-rows: calc(56px + env(safe-area-inset-top)) minmax(0, 1fr) var(--player) 56px; }
+  /* stesse righe delle altre pagine, col margine in basso dell'iPhone: se no la barra Progetti · Condivisi si alzava (12/12) */
+  body.ospite.ospite-collegato { grid-template-rows: calc(56px + env(safe-area-inset-top)) minmax(0, 1fr) var(--player) calc(56px + env(safe-area-inset-bottom)); grid-template-areas: "barra" "main" "player" "schede"; }
+  body.ospite.ospite-collegato:has(#player.vuoto-pl) { grid-template-rows: calc(56px + env(safe-area-inset-top)) minmax(0, 1fr) 0 calc(56px + env(safe-area-inset-bottom)); }
   body.ospite.ospite-collegato #schede { display: grid !important; }
   body.ospite.ospite-collegato #player { margin-bottom: 0; }
   body.ospite-collegato .ospite-mio { display: none; }
