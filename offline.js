@@ -12,6 +12,14 @@ const MOBILE = /iP(hone|ad|od)|Android/.test(navigator.userAgent) || (navigator.
 const BASE_OFF = RITORNO.replace(/[^/]*$/, '') + '__offline/'
 const conCache = async f => { if (!('caches' in window)) return null; return f(await caches.open('bounces-offline')) }
 const pausa = ms => new Promise(ok => setTimeout(ok, ms))
+// 12/12: l'indirizzo è passato da /bounces/ a /inplace/: i brani offline salvati col vecchio indirizzo si spostano sul nuovo
+if (!BASE_OFF.includes('/bounces/')) conCache(async c => {
+  for (const k of await c.keys()) {
+    if (!k.url.includes('/bounces/__offline/')) continue
+    const r = await c.match(k); if (r) await c.put(k.url.replace('/bounces/__offline/', '/inplace/__offline/'), r)
+    await c.delete(k)
+  }
+}).catch(() => {})
 const LOSSLESS = /\.(wav|aiff?|aifc|flac|caf)$/i
 const tipoAudio = path => /\.mp3$/i.test(path) ? 'audio/mpeg' : /\.wav$/i.test(path) ? 'audio/wav' : /\.(m4a|aac)$/i.test(path) ? 'audio/mp4'
   : /\.flac$/i.test(path) ? 'audio/flac' : /\.ogg$/i.test(path) ? 'audio/ogg' : 'application/octet-stream'
