@@ -521,12 +521,12 @@ function contaStati(brani) {
   return ORDINE_STATI.filter(k => m.has(k)).map(k => [k, m.get(k)])
 }
 const testoStati = c => c.map(([k, n]) => `${n} ${k}`).join(', ')
-const barraStati = (c, tot) => tot ? `<span class="barra-stati">${c.map(([k, n]) => `<i data-s="${k}" style="flex:${n}"></i>`).join('')}${tot > c.reduce((s, x) => s + x[1], 0) ? `<i style="flex:${tot - c.reduce((s, x) => s + x[1], 0)}"></i>` : ''}</span>` : ''
 function rigaProgetto(p) {
   const bs = braniDi(p.id), c = contaStati(bs), ctx = 'progetto:' + p.id
-  const sotto = [p.artista, nBrani(bs.length), testoStati(c)].filter(Boolean).join(' · ')
+  // l'artista solo se dice qualcosa in più del titolo (QA 12/12: "LEA GAVINO" sopra "Lea Gavino · …")
+  const sotto = [norm(p.artista) !== norm(p.titolo) && p.artista, nBrani(bs.length), testoStati(c)].filter(Boolean).join(' · ')
   return `<a class="prog-riga" href="#/progetto/${p.id}">${coverHtml(p)}
-    <span class="pr-t"><b>${p.fissato ? `<span class="pr-fis" title="Fissato">${IC.spillo}</span>` : ''}${esc(p.titolo)}</b><small>${esc(sotto)}</small>${barraStati(c, bs.length)}</span>
+    <span class="pr-t"><b>${p.fissato ? `<span class="pr-fis" title="Fissato">${IC.spillo}</span>` : ''}${esc(p.titolo)}</b><small>${esc(sotto)}</small></span>
     <span class="pr-q">${quando(p.modificato)}</span>
     ${bs.some(suonabile) ? `<button class="pv ${suonaCtx(ctx) ? 'suona' : ''}" data-suona="${ctx}" title="Riproduci">${suonaCtx(ctx) ? IC.pausa : IC.play}</button>` : '<span></span>'}</a>`
 }
@@ -696,7 +696,7 @@ function pagAscolta() {
     <div class="dopo-testa" style="--c:${col}">
       <div class="azioni">${bottonePlay('progetto:' + p.id, brani)}${p.scaricabile ? `<button class="ic" data-az="scarica-tutti" title="Scarica tutti i brani">${IC.scarica}</button>` : ''}</div>
       ${tracklist(brani)}
-      <p class="nota-ospite">Brani inediti condivisi con IN PLACE. ${p.scaricabile ? 'Puoi scaricarli per te' : 'Sono qui per l’ascolto'}: non girare il link e non diffonderli senza il permesso dell’autore. <a href="privacy.html" target="_blank" rel="noopener">Privacy e segnalazioni</a></p>
+      <p class="nota-ospite">Brani inediti condivisi con In Place. ${p.scaricabile ? 'Puoi scaricarli per te' : 'Sono qui per l’ascolto'}: non girare il link e non diffonderli senza il permesso dell’autore. <a href="privacy.html" target="_blank" rel="noopener">Privacy e segnalazioni</a></p>
     </div>`
 }
 
@@ -2601,10 +2601,15 @@ function usaTema(grezzo) {
 }
 function scegliFileTema() {
   return new Promise(ok => {
+    // iPhone (QA 12/12): con accept iOS ingrigisce i file .inplace-tema (estensione che non conosce) e un input
+    // staccato dalla pagina a volte non riceve la scelta. Quindi niente accept, input nella pagina; il file si controlla dopo
     const inp = document.createElement('input')
     inp.type = 'file'
-    inp.accept = '.inplace-tema,.json,application/json'
+    inp.hidden = true
+    document.body.append(inp)
+    inp.addEventListener('cancel', () => { inp.remove(); ok(false) })
     inp.onchange = async () => {
+      inp.remove()
       const f = inp.files[0]
       if (!f) return ok(false)
       try {

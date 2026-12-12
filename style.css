@@ -215,6 +215,7 @@ h1.titolo-grande { margin-left: 0; padding: 4px 0; overflow: hidden; text-overfl
 .azioni .ic { width: 40px; height: 40px; }
 .azioni .ic svg { width: 24px; height: 24px; }
 .nota-progetto { margin: 0 24px 20px; width: calc(100% - 48px); min-height: 42px; background: color-mix(in srgb, var(--testo) 5%, transparent); }
+@media (max-width: 760px) { .nota-progetto { resize: none; } }
 
 /* --- tracklist --- */
 /* le colonne seguono la larghezza della lista (container query), non della finestra: col pannello aperto si stringono */
@@ -572,7 +573,7 @@ body.trascina-file .zona-auto { border-color: var(--verde); color: var(--testo);
   .tessera .cover { width: 60px; height: 60px; }
   /* lista brani: titolo, stato, cuore, ⋯ (niente intestazione, come nelle app) */
   .tl-testa { display: none !important; }
-  .tl .tr, .tl.multi .tr { grid-template-columns: minmax(0, 1fr) auto 30px 30px; gap: 8px; padding: 0 4px; height: 60px; }
+  .tl .tr, .tl.multi .tr { grid-template-columns: minmax(0, 1fr) auto 30px 30px; gap: 8px; padding: 0 4px 0 12px; height: 60px; }
   .tr .n, .tr .dx, .tr .nasc, .tr .nasc2, .tr .prog, .tr .matita, .tr .ver .ver-num { display: none !important; }
   .tr .ver { display: flex !important; }
   .tr .ver .stato { margin-left: 0; }
@@ -844,14 +845,6 @@ body.ospite.con-commenti #player.vuoto-pl #pl-commenta { display: none; }
 .pr-fis svg { width: 13px; height: 13px; color: var(--acc); }
 .pr-q { font-size: 13px; color: var(--tenue); white-space: nowrap; }
 .prog-riga .pv { position: static; opacity: 1; transform: none; width: 36px; height: 36px; box-shadow: none; border-radius: 10px; }
-.barra-stati { display: flex; gap: 2px; height: 4px; max-width: 240px; margin-top: 3px; }
-.barra-stati i { border-radius: 2px; background: #333; }
-.barra-stati i[data-s=demo] { background: #8a8a8a; }
-.barra-stati i[data-s=prod] { background: #4f7be0; }
-.barra-stati i[data-s=rec] { background: #e0505a; }
-.barra-stati i[data-s=premix] { background: #e0952f; }
-.barra-stati i[data-s=mix] { background: #9a6ae6; }
-.barra-stati i[data-s=master] { background: #3fbf75; }
 /* testa del progetto più sobria: copertina piccola, titolo normale, stati in vista */
 body:not(.ospite) .testa .tipo { display: none; }
 .testa { align-items: center; padding-top: 32px; }
@@ -929,8 +922,7 @@ body.tema-progetti-griglia .prog-riga { grid-template-columns: minmax(0, 1fr); a
 body.tema-progetti-griglia .prog-riga .cover { width: 100%; height: auto; aspect-ratio: 1; }
 body.tema-progetti-griglia .prog-riga .pr-q { display: none; }
 body.tema-progetti-griglia .prog-riga .pv { position: absolute; right: 18px; top: 18px; }
-body.tema-progetti-griglia .barra-stati { max-width: none; }
-@media (max-width: 760px) { body.tema-progetti-griglia .prog-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+body.tema-progetti-griglia @media (max-width: 760px) { body.tema-progetti-griglia .prog-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* densità compatta */
 body.tema-compatta .tr { height: 44px; }
 body.tema-compatta .prog-riga { padding: 4px 8px; }
