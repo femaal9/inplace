@@ -577,11 +577,21 @@ function rigaProgetto(p) {
 }
 const nuovoProgettoRiga = () => `<a class="prog-riga nuova" href="#" data-az="nuovo-progetto"><div class="cover">${IC.piu}</div><span class="pr-t"><b>Nuovo progetto</b><small>o trascina qui una cartella di bounce</small></span></a>`
 
+// 12/12 (Matteo): via il titolo "Progetti"; lente e ingranaggio sulla riga dei filtri, a destra. La usa anche la home classica
+function rigaFiltri() {
+  const autori = S.filtro === 'autori'
+  const az = `<span class="sez-az"><button class="ic tondo-ic sez-cerca" data-az="cerca-tel" title="Cerca">${IC.cerca}</button><button class="ic tondo-ic" data-az="impostazioni" title="Impostazioni">${IC.ingranaggio}</button></span>`
+  return `<div class="filtri-riga"><div class="chips">${[['progetti', 'Progetti'], ['autori', 'Autori']].map(([f, t]) =>
+    `<button data-az="filtro" data-arg="${f}" class="${(f === 'autori') === autori ? 'on' : ''}">${t}</button>`).join('')}</div>${az}</div>`
+}
+
 // home classica (12/12, Matteo): quella di Bounces, saluto + scorciatoie + card. La sceglie il tema ("home": "classica")
 function pagHomeClassica() {
   const h = new Date().getHours(), ciao = h < 5 ? 'Buonanotte' : h < 13 ? 'Buongiorno' : h < 18 ? 'Buon pomeriggio' : 'Buonasera'
+  // stessa riga dei menu della pagina Progetti (13/12, Matteo): filtri, lente e ingranaggio ci sono con qualsiasi tema
+  const saluto = `<h1 class="saluto">${ciao}</h1>${rigaFiltri()}`
   const tutti = progettiOrdinati(), recenti = S.lib.progetti.slice(0, 8)
-  if (!tutti.length) return `<div class="pagina sopra"><h1 class="saluto">${ciao}</h1>
+  if (!tutti.length) return `<div class="pagina sopra">${saluto}
     <div class="vuoto"><b>Ancora niente qui</b>Trascina una cartella di bounce per creare il primo progetto:
     i file vanno nel tuo Dropbox, in Applicazioni/Bounces Studio.<br><br>
     <button class="btn pieno" data-az="nuovo-progetto">Nuovo progetto</button></div></div>`
@@ -589,7 +599,7 @@ function pagHomeClassica() {
   const nuovi = S.lib.brani.slice().sort((a, b) => b.creato - a.creato).slice(0, 5)
   return `<div class="sfondo-alto" style="--c:${coloreDi(recenti[0])}"></div>
   <div class="pagina sopra">
-    <h1 class="saluto">${ciao}</h1>
+    ${saluto}
     <div class="scorciatoie">${recenti.map(p => {
       const ctx = 'progetto:' + p.id
       return `<a class="scorciatoia" href="#/progetto/${p.id}">${coverHtml(p)}<b>${esc(p.titolo)}</b>
@@ -607,7 +617,7 @@ function pagHomeClassica() {
 
 // home (12/12, Matteo): niente più "Ultimi bounce", l'app si apre sui progetti. Il tema può chiedere la home classica
 function pagHome() {
-  if (temaAttivo()?.disp.home === 'classica') return pagHomeClassica()
+  if (temaAttivo()?.disp.home === 'classica' && S.filtro !== 'autori') return pagHomeClassica()
   return pagLibreria()
 }
 
@@ -632,12 +642,9 @@ function pagLibreria() {
       ${pref.some(suonabile) ? `<button class="pv ${suonaCtx(ctx) ? 'suona' : ''}" data-suona="${ctx}" title="Riproduci">${suonaCtx(ctx) ? IC.pausa : IC.play}</button>` : '<span></span>'}</a>` : ''
     lista = `<div class="prog-lista">${rigaPref}${tutti.map(rigaProgetto).join('')}${nuovoProgettoRiga()}</div>`
   }
-  // 12/12 (Matteo): via il titolo "Progetti"; lente e ingranaggio sulla riga dei filtri, a destra
-  const az = `<span class="sez-az"><button class="ic tondo-ic sez-cerca" data-az="cerca-tel" title="Cerca">${IC.cerca}</button><button class="ic tondo-ic" data-az="impostazioni" title="Impostazioni">${IC.ingranaggio}</button></span>`
   return `<div class="pagina sopra senza-titolo">
     <button class="zona-auto" data-az="carica-auto">${IC.piuCerchio}<span><b>Carica bounce</b><small>Li metto io nel progetto giusto, leggendo il nome</small></span></button>
-    <div class="filtri-riga"><div class="chips">${[['progetti', 'Progetti'], ['autori', 'Autori']].map(([f, t]) =>
-      `<button data-az="filtro" data-arg="${f}" class="${(f === 'autori') === autori ? 'on' : ''}">${t}</button>`).join('')}</div>${az}</div>
+    ${rigaFiltri()}
     ${lista}</div>`
 }
 
@@ -2625,6 +2632,33 @@ function leggiTema(t) {
   }
   return ok
 }
+// parti fisse (12-13/12, Matteo): un tema cambia colori, font e forme, ma non i comandi: barra in alto, ricerca, riga di lente e ingranaggio,
+// schede in basso, menu a comparsa e finestre (Impostazioni). Dal CSS del tema si tolgono i selettori che li nominano (anche dentro @media)
+// e, da html/body/*, le proprietà che spostano o nascondono la pagina. I colori del tema arrivano lo stesso, con le variabili.
+// Vale anche per i temi già salvati sul dispositivo. Se il CSS non si riesce a leggere, il tema resta senza CSS
+const TEMA_FISSO = /(#(schede|barra|account|cerca|ic-cerca|indietro|vai-home)|\.(sez-[\w-]+|filtri-riga|barra-(sx|centro|dx)|avatar-account|cerca|indietro|tondo-(ic|scuro)|menu|modale|modale-fondo|fondo-modale|imp|imp-[\w-]+))(?![\w-])|data-(az|scheda|imp|tema|carica-tema)\b/
+const TEMA_RADICE = /^(html|body|:root|\*)([.:#[][^\s>+~]*)?$/
+const TEMA_STRUTTURA = /^(display|position|inset|top|right|bottom|left|(min-|max-)?(width|height)|margin.*|padding.*|overflow.*|grid.*|(column-|row-)?gap|transform|visibility|opacity|pointer-events|zoom|--(lato|pann|barra|player))$/
+function cssSicuro(testo) {
+  try {
+    const foglio = new CSSStyleSheet()
+    foglio.replaceSync(String(testo))
+    const pulisci = gruppo => {
+      for (let i = gruppo.cssRules.length - 1; i >= 0; i--) {
+        const r = gruppo.cssRules[i]
+        if (r.selectorText) {
+          const tutti = r.selectorText.split(/,(?![^(]*\))/).map(x => x.trim()), liberi = tutti.filter(x => !TEMA_FISSO.test(x))
+          if (!liberi.length) { gruppo.deleteRule(i); continue }
+          if (liberi.length < tutti.length) r.selectorText = liberi.join(', ')
+          if (liberi.some(x => TEMA_RADICE.test(x))) for (const k of [...r.style]) if (TEMA_STRUTTURA.test(k)) r.style.removeProperty(k)
+        }
+        if (r.cssRules && r.cssRules.length) pulisci(r)
+      }
+    }
+    pulisci(foglio)
+    return [...foglio.cssRules].map(r => r.cssText).join('\n')
+  } catch { return '' }
+}
 const temaAttivo = () => { try { const t = JSON.parse(memo.get('inplace-tema')); return t && t.disp ? t : null } catch { return null } }
 const fontCaricati = []
 function applicaTema() {
@@ -2653,12 +2687,12 @@ function applicaTema() {
   cl.toggle('tema-progetti-griglia', disp.progetti === 'griglia')
   cl.toggle('tema-compatta', disp.densita === 'compatta')
   const tab = document.querySelector('#schede a[data-scheda=""]')
-  if (tab && tab.lastChild) tab.lastChild.textContent = disp.home === 'classica' ? 'Home' : 'Progetti'
+  if (tab && tab.lastChild) tab.lastChild.textContent = 'Progetti'  // barra in basso fissa (12/12, Matteo): il tema non cambia più il nome della scheda
   if (typeof disegnaPagina === 'function' && S.lib) disegnaPagina()
   let css = document.getElementById('tema-css')
   if (t && t.css) {
     if (!css) { css = document.createElement('style'); css.id = 'tema-css'; document.head.append(css) }
-    css.textContent = t.css
+    css.textContent = cssSicuro(t.css)
   } else if (css) css.remove()
   applicaColore()
 }
@@ -2694,6 +2728,13 @@ function scegliFileTema() {
     }
     inp.click()
   })
+}
+// uscita di emergenza (12/12, Matteo ha caricato un tema buggato e non trovava più l'ingranaggio): aprendo
+// .../inplace/#/originale (o .../inplace/?originale=1) il tema si toglie da solo, senza passare dalle Impostazioni
+if (location.hash === '#/originale' || new URLSearchParams(location.search).has('originale')) {
+  memo.set('inplace-tema', null)
+  if (Imp.get('colore') === 'tema') Imp.set('colore', 'bianco')
+  history.replaceState(null, '', location.pathname + '#/')
 }
 applicaTema()
 

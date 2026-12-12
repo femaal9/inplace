@@ -939,7 +939,7 @@ body.tema-compatta #lato .voce { padding-top: 4px; padding-bottom: 4px; }
 .link-condiviso .campo { font-size: 16px; flex: 1; min-width: 0; height: 40px; padding: 0 14px; border-radius: 20px; background: var(--campo); border: 1px solid transparent; }
 .link-condiviso .btn { height: 40px; border-radius: 20px; }
 /* la lente nella pagina Progetti serve solo sul telefono: da computer la ricerca è in alto (12/12) */
-@media (min-width: 761px) { .sez-cerca { display: none; } }
+@media (min-width: 761px) { .sez-az .sez-cerca { display: none; } }
 .cerca-vuoto { margin-top: 8px; }
 /* telefono: nei risultati di ricerca la colonna versione + stato non va stretta (QA 12/12: "PREMIX" tagliato) */
 @media (max-width: 760px) {
@@ -969,6 +969,7 @@ body.tema-compatta #lato .voce { padding-top: 4px; padding-bottom: 4px; }
 .filtri-riga { display: flex; align-items: center; gap: 8px; margin: 0 8px 8px; }
 .filtri-riga .chips { flex: 1; min-width: 0; }
 .filtri-riga .sez-az { display: flex; align-items: center; gap: 2px; flex: none; }
+h1.saluto + .filtri-riga { margin: 0 0 16px; }  /* home classica: in fila col saluto (13/12) */
 /* progetto di un altro produttore aperto da chi ha In Place (QA 12/12) */
 .ospite-stato { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 13px; color: var(--tenue); }
 .ospite-stato svg { width: 15px; height: 15px; }
