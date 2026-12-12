@@ -496,6 +496,9 @@ function disegnaPagina() {
   $('#principale').innerHTML = pag(arg)
   $('#vai-home').classList.toggle('on', vista === '')
   $$('#schede a').forEach(a => a.classList.toggle('on', a.dataset.scheda === vista))
+  // si svegliano i primi brani della pagina (al massimo 3)
+  const primi = S.ospite ? S.lib.brani : vista === 'progetto' ? braniDi(+arg) : vista === 'preferiti' ? preferiti() : []
+  setTimeout(() => primi.filter(suonabile).slice(0, 3).forEach(b => scalda(b.versione_id)), 400)
 }
 
 function saluto() {
@@ -776,7 +779,25 @@ if (IOS) document.addEventListener('touchend', function sblocca() {
   if (!A.getAttribute('src')) A.load()
 }, true)
 
+// RISVEGLIO (12/12, prova): il cronometro dice che il play aspetta ~1,5 s la prima risposta di Dropbox, anche coi file piccoli.
+// Prima del play si chiede a Dropbox solo l'inizio del file (256 KB): la connessione è già aperta e il file "sveglio"
+const scaldati = new Set()
+function scaldaUrl(u) {
+  if (!u || scaldati.has(u) || !/^https:\/\/[a-z0-9.-]*dropboxusercontent\.com\//.test(u)) return
+  scaldati.add(u)
+  const ctrl = new AbortController()
+  fetch(u, { headers: { Range: 'bytes=0-262143' }, signal: ctrl.signal, cache: 'no-store' })
+    .then(r => r.arrayBuffer()).catch(() => {})
+  setTimeout(() => ctrl.abort(), 8000)
+}
+function scalda(vid) {
+  if (!vid || Off.ha(vid) || Tmp.pronto(vid) || Archivio.senzaRete) return
+  const u = sorgenteSubito(vid)
+  if (u) return scaldaUrl(u)
+  if (!S.ospite && Archivio.percorso(vid)) sorgente(vid).then(scaldaUrl, () => {})
+}
 function prepara(vid) {
+  scalda(vid)
   if (!vid || pronti.has(vid) || S.coda[S.i]?.vid === vid) return
   if (IOS) { if (!S.ospite && Archivio.percorso(vid)) sorgente(vid).catch(() => {}); return }
   if (Off.ha(vid)) return  // offline: è già sul disco, niente da preparare
@@ -863,7 +884,7 @@ const Crono = {
     this.t0 = performance.now(); this.passi = []
     const v = versione(c.vid) || {}, mb = v.dimensione ? v.dimensione / 1e6 : 0
     this.info = [(v.path || '').split('.').pop().toUpperCase(), mb ? mb.toFixed(0) + ' MB' : '', mb && v.durata ? Math.round(mb * 8000 / v.durata) + ' kbps' : '',
-      Off.ha(c.vid) ? 'offline' : '', Tmp.pronto(c.vid) ? 'in memoria' : ''].filter(Boolean).join(' · ')
+      Off.ha(c.vid) ? 'offline' : '', Tmp.pronto(c.vid) ? 'in memoria' : '', scaldati.has(sorgenteSubito(c.vid)) ? 'sveglio' : ''].filter(Boolean).join(' · ')
     this.mostra()
   },
   segna(cosa) {
