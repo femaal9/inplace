@@ -496,6 +496,9 @@ function disegnaPagina() {
   $('#principale').innerHTML = pag(arg)
   $('#vai-home').classList.toggle('on', vista === '')
   $$('#schede a').forEach(a => a.classList.toggle('on', a.dataset.scheda === vista))
+  // si preparano i primi 10 s dei primi brani della pagina (uno alla volta, dal primo)
+  const primi = S.ospite ? S.lib.brani : vista === 'progetto' ? braniDi(+arg) : vista === 'preferiti' ? preferiti() : []
+  setTimeout(() => primi.filter(suonabile).slice(0, Avvio.PER_PAGINA).forEach(b => Avvio.prepara(b.versione_id)), 300)
 }
 
 function saluto() {
@@ -776,7 +779,201 @@ if (IOS) document.addEventListener('touchend', function sblocca() {
   if (!A.getAttribute('src')) A.load()
 }, true)
 
+// AVVIO RAPIDO (12/12, idea di Matteo: "prevedere la mossa dell'ascoltatore").
+// Su iPhone in 4G un WAV aspetta 2-3 s la prima risposta di Dropbox. Allora:
+// - aperto un progetto, in sottofondo si scaricano i primi 10 s dei primi brani (e del prossimo in coda), uno alla volta
+// - al play quei 10 s suonano subito dalla memoria (Web Audio); intanto il vero <audio> si mette pronto al punto
+//   dove finiscono (muto, poi in pausa), e alla fine dei 10 s si passa a lui. Un solo <audio>: la schermata di blocco resta
+// - mentre suonano i 10 s, A finge di essere in play (paused/currentTime/play/pause sull'elemento stesso), così
+//   barra, tasti e schermata di blocco funzionano senza toccare il resto del codice
+// Solo WAV (PCM 16/24/32 bit o float), solo con l'app aperta (col telefono bloccato iOS ferma Web Audio)
+const Avvio = {
+  SEC: 10, MAX: 12, PER_PAGINA: 8,
+  pezzi: new Map(),      // vid → { buf } pronto, oppure { promessa } in arrivo
+  coda: [], lavora: false,
+  ctx: null, attivo: null,
+
+  contesto() {
+    if (this.ctx) return this.ctx
+    const C = window.AudioContext || window.webkitAudioContext
+    if (!C) return null
+    // iOS: senza questo Web Audio tace col tasto silenzioso, mentre l'<audio> suona
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch {}
+    this.ctx = new C()
+    return this.ctx
+  },
+  // da chiamare dentro un tocco: iOS fa partire Web Audio solo così
+  sveglia() { const c = this.contesto(); if (c && c.state !== 'running') c.resume().catch(() => {}) },
+
+  pronto(vid) { const p = this.pezzi.get(vid); return p && p.buf ? p.buf : null },
+
+  prepara(vid, subito = false) {
+    if (!vid || this.pezzi.has(vid) || Off.ha(vid) || Tmp.pronto(vid) || Archivio.senzaRete) return
+    const path = S.ospite ? null : percorsoAscolto(vid)
+    const url = S.ospite ? S.lib.brani.find(b => b.versione_id === vid)?.url : null
+    if (!/\.wav$/i.test(path || url || '')) return
+    if (this.coda.includes(vid)) { if (subito) { this.coda = this.coda.filter(x => x !== vid); this.coda.unshift(vid) } return }
+    subito ? this.coda.unshift(vid) : this.coda.push(vid)
+    this.giro()
+  },
+  async giro() {
+    if (this.lavora) return
+    this.lavora = true
+    try {
+      while (this.coda.length) {
+        const vid = this.coda.shift()
+        if (this.pezzi.has(vid)) continue
+        try { const buf = await this.scarica(vid); if (buf) this.metti(vid, { buf }) } catch (e) { console.warn('avvio', e) }
+      }
+    } finally { this.lavora = false }
+  },
+  metti(vid, x) {
+    this.pezzi.set(vid, x)
+    while (this.pezzi.size > this.MAX) {
+      const vecchio = [...this.pezzi.keys()].find(k => !this.attivo || this.attivo.vid !== k)
+      this.pezzi.delete(vecchio)
+    }
+  },
+  // i primi SEC secondi: si legge solo quanto serve, anche se Dropbox mandasse tutto il file
+  async scarica(vid) {
+    const ctx = this.contesto()
+    if (!ctx) return null
+    const v = !S.ospite && versione(vid)
+    const stima = v && v.dimensione && v.durata ? Math.ceil(v.dimensione / v.durata * this.SEC) : 3.6e6
+    const quanti = Math.min(stima + 65536, 6e6)
+    let r
+    if (S.ospite) {
+      r = await fetch(S.lib.brani.find(b => b.versione_id === vid).url, { headers: { Range: `bytes=0-${quanti - 1}` } })
+    } else {
+      const url = await sorgenteRete(vid)
+      try { r = await fetch(url, { headers: { Range: `bytes=0-${quanti - 1}` } }) } catch { r = null }
+      if (!r || !r.ok) {  // il link non si legge da qui: si passa dalle API di Dropbox
+        const path = percorsoAscolto(vid)
+        r = await fetch('https://content.dropboxapi.com/2/files/download', { method: 'POST',
+          headers: { Authorization: 'Bearer ' + await Dbx.tokenValido(), 'Dropbox-API-Arg': JSON.stringify({ path }).replace(/[\u007f-￿]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')), Range: `bytes=0-${quanti - 1}` } })
+      }
+    }
+    if (!r.ok || !r.body) return null
+    const lettore = r.body.getReader(), pezzi = []
+    let n = 0
+    while (n < quanti) {
+      const { done, value } = await lettore.read()
+      if (done) break
+      pezzi.push(value); n += value.length
+    }
+    lettore.cancel().catch(() => {})
+    const dati = new Uint8Array(n)
+    let o = 0
+    for (const p of pezzi) { dati.set(p.subarray(0, Math.min(p.length, n - o)), o); o += p.length; if (o >= n) break }
+    return this.leggiWav(dati)
+  },
+  leggiWav(d) {
+    const dv = new DataView(d.buffer, d.byteOffset, d.byteLength), s = (o, l) => String.fromCharCode(...d.subarray(o, o + l))
+    if (d.length < 44 || s(0, 4) !== 'RIFF' || s(8, 4) !== 'WAVE') return null
+    let o = 12, fmt = null, dati = -1
+    while (o + 8 <= d.length) {
+      const id = s(o, 4), len = dv.getUint32(o + 4, true)
+      if (id === 'fmt ') {
+        let tipo = dv.getUint16(o + 8, true)
+        if (tipo === 0xFFFE && len >= 26) tipo = dv.getUint16(o + 32, true)
+        fmt = { tipo, can: dv.getUint16(o + 10, true), sr: dv.getUint32(o + 12, true), blocco: dv.getUint16(o + 20, true), bit: dv.getUint16(o + 22, true) }
+      } else if (id === 'data') { dati = o + 8; break }
+      o += 8 + len + (len & 1)
+    }
+    if (!fmt || dati < 0 || !fmt.can || !fmt.blocco || fmt.sr < 8000 || fmt.sr > 192000) return null
+    const { tipo, can, sr, blocco, bit } = fmt
+    if (!((tipo === 1 && [16, 24, 32].includes(bit)) || (tipo === 3 && bit === 32))) return null
+    const frame = Math.min(Math.floor((d.length - dati) / blocco), Math.floor(sr * this.SEC))
+    if (frame < sr) return null  // meno di un secondo: non vale la pena
+    const buf = this.ctx.createBuffer(can, frame, sr), bpc = bit / 8
+    for (let c = 0; c < can; c++) {
+      const out = buf.getChannelData(c)
+      for (let i = 0, p = dati + c * bpc; i < frame; i++, p += blocco) {
+        out[i] = tipo === 3 ? dv.getFloat32(p, true)
+          : bit === 16 ? dv.getInt16(p, true) / 32768
+          : bit === 24 ? ((d[p] | (d[p + 1] << 8) | (d[p + 2] << 16)) << 8 >> 8) / 8388608
+          : dv.getInt32(p, true) / 2147483648
+      }
+    }
+    return buf
+  },
+
+  // --- in ascolto: i primi secondi dalla memoria, poi il vero <audio> ---
+  parti(c, url) {
+    const buf = this.pronto(c.vid), ctx = this.ctx
+    if (!buf || !ctx || !url || document.hidden) return false
+    this.ferma()
+    const D = buf.duration, el = A, muto = el.muted
+    const vero = { cur: Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime'), paused: Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'paused'),
+      play: HTMLMediaElement.prototype.play, pause: HTMLMediaElement.prototype.pause }
+    const g = ctx.createGain(), sorg = ctx.createBufferSource()
+    sorg.buffer = buf; sorg.connect(g); g.connect(ctx.destination)
+    const a = { vid: c.vid, el, D, g, sorg, t0: ctx.currentTime, pausa: false, pronto: false, fatto: false, muto, vero, timer: 0 }
+    this.attivo = a
+    if (ctx.state !== 'running') ctx.resume().catch(() => {})
+    sorg.start()
+    const trascorso = () => Math.min(D, Math.max(0, ctx.currentTime - a.t0))
+    // A finge: in play, al punto dei primi secondi
+    Object.defineProperty(el, 'paused', { configurable: true, get: () => a.pausa })
+    Object.defineProperty(el, 'currentTime', { configurable: true, get: () => trascorso(), set: t => this.salta(t) })
+    el.play = () => { if (a.pausa) { a.pausa = false; ctx.resume(); el.dispatchEvent(new Event('play')) } return Promise.resolve() }
+    el.pause = () => { if (!a.pausa) { a.pausa = true; ctx.suspend(); el.dispatchEvent(new Event('pause')) } }
+    // intanto il vero: muto, si mette al punto D e lì aspetta in pausa
+    el.muted = true
+    el.src = url
+    const alPunto = () => { if (this.attivo === a) vero.cur.set.call(el, D) }
+    el.addEventListener('loadedmetadata', alPunto, { once: true })
+    vero.play.call(el).catch(() => {})
+    const inizio = performance.now()
+    const controlla = () => {
+      if (this.attivo !== a) return
+      // Web Audio non è partito (nessun tocco a sbloccarlo): si suona subito nel modo normale
+      if (!a.pausa && ctx.state !== 'running' && performance.now() - inizio > 400) return this.salta(0)
+      const t = vero.cur.get.call(el)
+      if (!a.pronto && el.readyState >= 3 && Math.abs(t - D) < 0.6 && !vero.paused.get.call(el)) {
+        vero.pause.call(el); vero.cur.set.call(el, D); a.pronto = true
+      }
+      if (a.pronto && !a.pausa && trascorso() >= D - 0.03 && el.readyState >= 3) return this.passa(a)
+      a.timer = setTimeout(controlla, 15)
+    }
+    controlla()
+    el.dispatchEvent(new Event('play'))
+    return true
+  },
+  // fine dei primi secondi: suona il vero <audio> da lì, la memoria sfuma in 40 ms
+  passa(a) {
+    const { el, vero, ctx = this.ctx } = a
+    this.libera(a)
+    el.muted = a.muto
+    vero.play.call(el).catch(() => {})
+    try { a.g.gain.setValueAtTime(1, ctx.currentTime); a.g.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.04); a.sorg.stop(ctx.currentTime + 0.05) } catch {}
+  },
+  // salto nella barra (o cambio brano) mentre suonano i primi secondi: si torna al <audio> normale
+  salta(t) {
+    const a = this.attivo
+    if (!a) return
+    const stavaPausa = a.pausa
+    this.ferma()
+    a.el.currentTime = t
+    if (!stavaPausa) a.el.play().catch(() => {})
+  },
+  ferma() {
+    const a = this.attivo
+    if (!a) return
+    this.libera(a)
+    a.el.muted = a.muto
+    try { a.sorg.stop() } catch {}
+    if (this.ctx && this.ctx.state === 'suspended' && a.pausa) this.ctx.resume().catch(() => {})
+  },
+  libera(a) {
+    clearTimeout(a.timer)
+    if (this.attivo === a) this.attivo = null
+    for (const k of ['paused', 'currentTime', 'play', 'pause']) delete a.el[k]
+  },
+}
+
 function prepara(vid) {
+  Avvio.prepara(vid, true)  // i primi 10 s del prossimo, anche su iPhone
   if (!vid || pronti.has(vid) || S.coda[S.i]?.vid === vid) return
   if (IOS) { if (!S.ospite && Archivio.percorso(vid)) sorgente(vid).catch(() => {}); return }
   if (Off.ha(vid)) return  // offline: è già sul disco, niente da preparare
@@ -857,13 +1054,15 @@ async function vai(i) {
   if (i < 0 || i >= S.coda.length) return
   S.i = i
   const c = S.coda[i]
+  Avvio.sveglia()  // siamo ancora dentro il tocco: iOS lascia partire Web Audio solo così
+  Avvio.ferma()
   segnaAscolto(c.pid)
   S.dett = null
   // a schermo bloccato si resta sullo stesso <audio>: iOS non fa partire quello nuovo e perde i comandi
   const giaPronto = document.hidden || IOS ? null : pronti.get(c.vid), salto = S.saltaDopo
   S.saltaDopo = null
-  const parti = () => {
-    A.play().catch(() => {})
+  const parti = (giaVia = false) => {
+    if (!giaVia) A.play().catch(() => {})
     if (salto != null) quandoPronto(() => salta(salto))
     S.dopo = S.casuale && S.coda.length > 1 ? aCaso() : null
     const dopo = S.coda[S.dopo ?? i + 1]
@@ -880,12 +1079,15 @@ async function vai(i) {
     tempi()
   } else {
     const subito = sorgenteSubito(c.vid)
-    if (subito) { A.src = subito; parti() }
+    // i primi 10 s già in memoria: partono subito, il resto arriva mentre suonano
+    const veloce = u => !/^blob:/.test(u) && Avvio.parti(c, u)
+    if (subito) { if (veloce(subito)) parti(true); else { A.src = subito; parti() } }
     else {
       ridisegna()
-      try { A.src = await sorgente(c.vid) } catch (e) { return sbaglio(e) }
+      let u
+      try { u = await sorgente(c.vid) } catch (e) { return sbaglio(e) }
       if (S.coda[S.i] !== c) return
-      parti()
+      if (veloce(u)) parti(true); else { A.src = u; parti() }
     }
   }
   ridisegna()
@@ -1117,6 +1319,7 @@ Object.assign(EVENTI, {
     else ridisegna()
   },
   error: () => {
+    Avvio.ferma()
     const c = S.coda[S.i]
     if (!c || !A.getAttribute('src')) return
     if (A.src.startsWith('blob:')) return avviso('Non riesco a riprodurre questo file', true)

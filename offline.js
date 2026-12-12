@@ -259,7 +259,7 @@ const Tmp = {
 // l'audio si è fermato ad aspettare la rete e il brano è già tutto in memoria: si passa a quello, dallo stesso punto
 function salvagente() {
   const c = S.coda[S.i], u = c && Tmp.pronto(c.vid)
-  if (!u || A.src === u || A.src.startsWith('blob:') || A.paused || A.readyState >= 3) return
+  if (Avvio.attivo || !u || A.src === u || A.src.startsWith('blob:') || A.paused || A.readyState >= 3) return
   const dove = A.currentTime
   A.src = u
   quandoPronto(() => { salta(dove); A.play().catch(() => {}) })
