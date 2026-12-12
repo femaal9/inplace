@@ -1006,7 +1006,7 @@ body.tema-compatta #lato .voce { padding-top: 4px; padding-bottom: 4px; }
 @media (max-width: 760px) {
   .tl .tr, .tl.multi .tr { grid-template-columns: minmax(0, 1fr) auto 36px 36px; gap: 6px; }
   .tr .cuore, .tr .altro { width: 36px; height: 44px; }
-  .dopo-testa .azioni { gap: 12px; }
+  .dopo-testa .azioni { gap: 12px; padding: 14px 16px; align-items: center; }  /* play grande centrato fra le righe (12/12) */
   .dopo-testa .azioni .ic { width: 42px; height: 42px; }
   .dopo-testa .azioni .ic svg { width: 25px; height: 25px; }
   textarea.nota-progetto { resize: none; }
@@ -1020,7 +1020,23 @@ body.tema-compatta #lato .voce { padding-top: 4px; padding-bottom: 4px; }
 /* brano in ascolto: l'onda che si muove accanto al titolo (12/12, Matteo). Da computer c'è già al posto del numero */
 .eq-tit { display: none; }
 @media (max-width: 760px) {
-  .eq-tit { display: inline-flex; flex: none; height: 14px; margin-right: 2px; }
+  .eq-tit { display: inline-flex; flex: none; height: 14px; margin-left: 2px; }  /* a destra del titolo (12/12) */
   .eq-tit i { background: var(--acc); }
   .eq-tit.ferma i { animation-play-state: paused; }
+}
+/* telefono, lista Autori (QA 12/12): righe grandi come quelle dei Progetti */
+@media (max-width: 760px) {
+  .pagina.sopra nav .voce { padding: 7px 4px; gap: 12px; }
+  .pagina.sopra nav .voce .avatar { width: 54px; height: 54px; font-size: 19px; }
+  .pagina.sopra nav .voce .vt { gap: 3px; }
+  .pagina.sopra nav .voce b { font-size: 16px; }
+}
+/* telefono, pagina dell'autore (QA 12/12): titoli dei brani più larghi, "Scrive spesso con" in piccolo e scorrevole */
+@media (max-width: 760px) {
+  .tl.multi .tr .tit .cover.mini { display: none; }
+  .fila.persone { display: flex; overflow-x: auto; gap: 4px; margin: 0 -8px; scrollbar-width: none; }
+  .fila.persone .card { flex: 0 0 96px; padding: 8px; text-align: center; }
+  .fila.persone .card .avatar { font-size: 28px; }
+  .fila.persone .card .pv { display: none; }
+  .fila.persone .card b { font-size: 14px; }
 }

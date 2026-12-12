@@ -358,7 +358,7 @@ function disegnaLibreria(dove = $('#lib-lista')) {
   let html = ''
   if (S.filtro === 'autori') {
     html = S.autori.map(a => `<a class="voce ${vista === 'autore' && arg === a.chiave ? 'attiva' : ''} ${S.contesto === 'autore:' + a.chiave && c ? 'suona' : ''}" href="#/autore/${encodeURIComponent(a.chiave)}">
-      ${avatarHtml(a)}<span class="vt"><b>${esc(a.nome)}</b><small>Autore · ${nBrani(a.brani.length)}</small></span></a>`).join('')
+      ${avatarHtml(a)}<span class="vt"><b>${esc(a.nome)}</b><small>${nBrani(a.brani.length)}</small></span></a>`).join('')
   } else if (S.filtro === 'condivisi') {
     html = (S.lib.condivisi || []).map(c => `<a class="voce ${vista === 'ascolta' && arg === c.k ? 'attiva' : ''}" href="#/ascolta/${esc(c.k)}">
       ${coverCondiviso(c)}<span class="vt"><b>${esc(c.titolo || 'Progetto')}</b><small>Condiviso${c.artista ? ' · ' + esc(c.artista) : ''}${c.n ? ' · ' + nBrani(+c.n || 0) : ''}</small></span></a>`).join('')
@@ -392,7 +392,7 @@ function cardAutore(a) {
   const ctx = 'autore:' + a.chiave
   return `<a class="card" href="#/autore/${encodeURIComponent(a.chiave)}"><div class="cw">${avatarHtml(a)}
     <button class="pv ${suonaCtx(ctx) ? 'suona' : ''}" data-suona="${esc(ctx)}">${suonaCtx(ctx) ? IC.pausa : IC.play}</button></div>
-    <b>${esc(a.nome)}</b><small>Autore · ${nBrani(a.brani.length)}</small></a>`
+    <b>${esc(a.nome)}</b><small>${nBrani(a.brani.length)}</small></a>`
 }
 const suonaCtx = ctx => S.contesto === ctx && S.coda[S.i] && !A.paused
 
@@ -486,13 +486,15 @@ function rigaBrano(b, i, multi, ordinabile) {
   const ora = c && c.bid === b.id, suona = ora && !A.paused
   // nella pagina del progetto l'artista del progetto non si ripete su ogni riga (QA 12/12): restano gli autori
   const art = b.artista || x.interprete, ripete = !multi && p && art && [p.artista, p.titolo].some(v => v && norm(v) === norm(art))
-  const sotto = [ripete ? '' : maiu(art), x.autori.join(', ')].filter(Boolean).join(' · ')
+  // nella pagina di un autore il suo nome non si ripete su ogni riga (QA 12/12)
+  const { vista: v_, arg: a_ } = rotta(), autori = v_ === 'autore' ? x.autori.filter(a => norm(a) !== decodeURIComponent(a_ || '')) : x.autori
+  const sotto = [ripete ? '' : maiu(art), autori.join(', ')].filter(Boolean).join(' · ')
   // il link dell'audio si chiede prima del clic: così il play parte subito (e su iPhone parte davvero)
   if (b.audio && !S.ospite && !Archivio.senzaRete && !Off.ha(b.versione_id)) Dbx.linkSubito(percorsoAscolto(b.versione_id))
   const off = !S.ospite && b.audio && Off.ha(b.versione_id), inArrivo = !off && !S.ospite && Off.scarica_.has(b.versione_id)
   return `<div class="tr ${b.audio ? '' : 'muto'} ${suonabile(b) ? '' : 'spento'} ${ora ? 'ora' : ''} ${S.scelta === b.id ? 'scelta' : ''}" data-b="${b.id}" ${ordinabile ? 'draggable="true"' : ''}>
     <span class="n">${suona ? '<span class="eq"><i></i><i></i><i></i></span>' : `<i>${i + 1}</i>`}${suonabile(b) ? `<button data-az="suona" title="Riproduci">${suona ? IC.pausa : IC.play}</button>` : ''}</span>
-    <span class="tit">${multi ? coverHtml(p, 'mini') : ''}<span class="tt"><span class="riga-titolo">${ora ? `<span class="eq eq-tit ${suona ? '' : 'ferma'}"><i></i><i></i><i></i></span>` : ''}<b>${esc(x.nome)}</b>${S.ospite ? '' : `<button class="matita" data-az="rinomina" title="Rinomina">${IC.matita}</button>`}</span><small>${x.tag ? `<em class="tag">${esc(x.tag)}</em>` : ''}${b.audio ? '' : '<em class="senza">SENZA AUDIO</em>'}${off ? `<span class="off-ic" title="Disponibile offline">${IC.offline}</span>` : inArrivo ? `<span class="off-ic arriva" title="Scarico per l’offline">${IC.offline}</span>` : ''}${esc(sotto)}${S.ospite && bpmKey(b) ? `<span class="bk"> · ${esc(bpmKey(b))}</span>` : ''}</small></span></span>
+    <span class="tit">${multi ? coverHtml(p, 'mini') : ''}<span class="tt"><span class="riga-titolo"><b>${esc(x.nome)}</b>${ora ? `<span class="eq eq-tit ${suona ? '' : 'ferma'}"><i></i><i></i><i></i></span>` : ''}${S.ospite ? '' : `<button class="matita" data-az="rinomina" title="Rinomina">${IC.matita}</button>`}</span><small>${x.tag ? `<em class="tag">${esc(x.tag)}</em>` : ''}${b.audio ? '' : '<em class="senza">SENZA AUDIO</em>'}${off ? `<span class="off-ic" title="Disponibile offline">${IC.offline}</span>` : inArrivo ? `<span class="off-ic arriva" title="Scarico per l’offline">${IC.offline}</span>` : ''}${esc(sotto)}${S.ospite && bpmKey(b) ? `<span class="bk"> · ${esc(bpmKey(b))}</span>` : ''}</small></span></span>
     ${multi ? `<a class="prog" href="#/progetto/${p.id}">${esc(p.titolo)}</a>` : ''}
     <span class="ver">${S.ospite ? (b.stato ? `<em class="stato" data-s="${esc(b.stato)}">${esc(b.stato.toUpperCase())}</em> ` : '') + esc(b.etichetta || '') /* condivisi: stato e poi versione, a destra (12/12) */ : `<input class="campo ver-num" data-etichetta-v="${b.versione_id}" value="${esc(b.etichetta || '')}" spellcheck="false" title="Numero di versione: scrivi 4 o V4"><span class="ver-et">${esc(b.etichetta || '')}</span>${sceltaStato(b.versione_id, b.stato)}`}</span>
     <span class="nasc ${b.bpm ? '' : 'auto'}">${bpmDi(b) ? Math.round(bpmDi(b)) : ''}</span>
@@ -728,7 +730,7 @@ function pagAutore(chiave) {
     <div class="dopo-testa" style="--c:${col}">
       <div class="azioni">${bottonePlay(ctx, a.brani)}</div>
       ${tracklist(a.brani, { multi: true })}
-      ${spesso.length ? `<div class="pagina"><div class="sezione-t"><h2>Scrive spesso con</h2></div><div class="fila">${spesso.map(cardAutore).join('')}</div></div>` : ''}
+      ${spesso.length ? `<div class="pagina"><div class="sezione-t"><h2>Scrive spesso con</h2></div><div class="fila persone">${spesso.map(cardAutore).join('')}</div></div>` : ''}
     </div>`
 }
 
