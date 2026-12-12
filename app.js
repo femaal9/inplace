@@ -359,7 +359,8 @@ function disegnaLibreria(dove = $('#lib-lista')) {
   } else if (S.filtro === 'condivisi') {
     html = (S.lib.condivisi || []).map(c => `<a class="voce ${vista === 'ascolta' && arg === c.k ? 'attiva' : ''}" href="#/ascolta/${esc(c.k)}">
       <div class="cover sf-${Math.min(10, Math.max(1, parseInt(c.sfondo) || 1))}"></div><span class="vt"><b>${esc(c.titolo || 'Progetto')}</b><small>Condiviso${c.artista ? ' · ' + esc(c.artista) : ''}${c.n ? ' · ' + nBrani(+c.n || 0) : ''}</small></span></a>`).join('')
-      || '<p class="muted" style="padding:8px">Qui finiscono i progetti che altri produttori ti condividono. Apri il loro link d’ascolto e premi «Aggiungi a Condivisi».</p>'
+      || '<p class="muted" style="padding:8px">Qui finiscono i progetti che altri produttori ti condividono: apri il loro link d’ascolto con In Place.</p>'
+    html += '<a class="voce" href="#/condivisi"><div class="cover cartella">' + IC.piu + '</div><span class="vt"><b>Aggiungi con un link</b><small>Incolla un link d’ascolto</small></span></a>'
   } else if (S.filtro === 'cartelle') {
     html = S.lib.cartelle.map(f => `<a class="voce ${vista === 'cartella' && +arg === f.id ? 'attiva' : ''}" href="#/cartella/${f.id}">
       <div class="cover cartella">${IC.cartella}</div><span class="vt"><b>${esc(f.titolo)}</b><small>Cartella · ${f.n === 1 ? '1 progetto' : (f.n || 0) + ' progetti'}</small></span></a>`).join('')
@@ -598,11 +599,13 @@ function pagLibreria() {
 function pagCondivisi() {
   const lista = S.lib.condivisi || []
   return `<div class="pagina sopra"><div class="sezione-t"><h2>Condivisi</h2></div>
+    <form class="link-condiviso" autocomplete="off"><input class="campo" name="link" type="text" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="Incolla un link d’ascolto" aria-label="Link d’ascolto">
+      <button class="btn pieno">Aggiungi</button></form>
     ${lista.length ? `<div class="prog-lista">${lista.map(c => `<a class="prog-riga" href="#/ascolta/${esc(c.k)}">
       <div class="cover sf-${Math.min(10, Math.max(1, parseInt(c.sfondo) || 1))}"></div>
       <span class="pr-t"><b>${esc(c.titolo || 'Progetto')}</b><small>${esc([c.artista, c.n ? nBrani(+c.n || 0) : ''].filter(Boolean).join(' · ') || 'Condiviso con te')}</small></span>
       <span class="pr-q">${c.aggiunto ? quando(c.aggiunto) : ''}</span><span></span></a>`).join('')}</div>`
-      : `<div class="vuoto"><b>Ancora niente</b>Qui finiscono i progetti che altri produttori ti condividono: apri il loro link d’ascolto con In Place e si aggiungono da soli.</div>`}</div>`
+      : `<div class="vuoto"><b>Ancora niente</b>Qui finiscono i progetti che altri produttori ti condividono: apri il loro link d’ascolto con In Place e si aggiungono da soli, oppure incollalo qui sopra.</div>`}</div>`
 }
 
 function pagCerca() {
@@ -2424,6 +2427,22 @@ document.addEventListener('change', async e => {
     } else return
     await ricarica()
   } catch (err) { sbaglio(err) }
+})
+
+// Condivisi: un link d'ascolto incollato a mano (12/12, Matteo). Si apre come se lo si cliccasse: aperto da chi ha
+// Dropbox collegato, il progetto entra da solo nei Condivisi. Vanno bene il link intero (#/ascolta/… o ?a=…) o la sola chiave
+function chiaveDaLink(t) {
+  t = String(t || '').trim()
+  const m = t.match(/#\/ascolta\/([A-Za-z0-9_-]+)/) || t.match(/[?&]a=([A-Za-z0-9_-]+)/) || t.match(/^([A-Za-z0-9_-]+)$/)
+  return m && CHIAVE_OK.test(m[1]) ? m[1] : null
+}
+document.addEventListener('submit', e => {
+  if (!e.target.matches('.link-condiviso')) return
+  e.preventDefault()
+  const k = chiaveDaLink(e.target.link.value)
+  if (!k) return avviso('Questo non sembra un link d’ascolto di In Place', true)
+  e.target.link.blur()
+  location.hash = '#/ascolta/' + k
 })
 
 document.addEventListener('submit', async e => {

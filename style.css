@@ -934,3 +934,7 @@ body.tema-compatta #lato .voce { padding-top: 4px; padding-bottom: 4px; }
 .imp-temi button { display: inline-flex; align-items: center; gap: 7px; }
 .imp-temi i { width: 12px; height: 12px; border-radius: 4px; background: var(--col); box-shadow: 0 0 0 1px color-mix(in srgb, var(--testo) 20%, transparent); }
 .tessera { color: #fff; }  /* tessere colorate: testo sempre bianco, anche coi temi chiari */
+/* Condivisi: link d'ascolto incollato a mano (12/12) */
+.link-condiviso { display: flex; gap: 8px; margin: 4px 0 14px; }
+.link-condiviso .campo { font-size: 16px; flex: 1; min-width: 0; height: 40px; padding: 0 14px; border-radius: 20px; background: var(--campo); border: 1px solid transparent; }
+.link-condiviso .btn { height: 40px; border-radius: 20px; }
