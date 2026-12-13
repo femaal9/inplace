@@ -1042,3 +1042,23 @@ h1.saluto + .filtri-riga { margin: 0 0 16px; }  /* home classica: in fila col sa
   .fila.persone .card b, .fila.piccola .card b { font-size: 14px; }
   .fila.piccola .card { flex-basis: 120px; text-align: left; }
 }
+/* allineamenti (13/12, Matteo: "le cose devono essere centrate/allineate"): l'ondina poggia sulla base del testo del titolo,
+   alta quanto le maiuscole; sul telefono testi, copertine e icone partono e finiscono tutti a 16px dal bordo */
+.riga-titolo b, .eq-tit { align-self: baseline; }
+@keyframes eq-tit { 0%, 100% { height: 4px; } 50% { height: 11px; } }
+.eq-tit i { animation-name: eq-tit; }
+@media (max-width: 760px) {
+  .eq-tit { height: 11px; }
+  .filtri-riga { margin-left: 0; margin-right: 0; }
+  .filtri-riga .sez-az { margin-right: -9px; }  /* al bordo va il disegno dell'ingranaggio, non il suo tondo */
+  .prog-riga { padding-left: 0; padding-right: 0; }
+  .prog-riga .pv { justify-self: end; }
+  .pagina.sopra nav .voce { padding-left: 0; padding-right: 0; }
+  .indietro[hidden] + .logo { margin-left: 4px; }
+  .dopo-testa .azioni { padding-left: 6px; }  /* idem: al bordo il disegno della prima icona */
+  .tl:not(.risultati-alto .tl) { padding-left: 4px; padding-right: 2px; }  /* + i 12px della riga */
+  body.tema-progetti-griglia .prog-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 16px; }
+  body.tema-compatta .prog-riga { padding: 4px 0; }
+  body.tema-progetti-griglia .prog-riga { padding: 0; }
+  body.tema-progetti-griglia .prog-riga .pv { right: 8px; top: 8px; }
+}
