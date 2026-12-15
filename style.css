@@ -644,6 +644,8 @@ body.ospite .tr .ver { gap: 8px; color: var(--tenue); font-size: 13px; font-vari
 
   /* mini-player: colore della copertina, toccandolo si apre il player grande */
   #player { background: color-mix(in srgb, var(--testo) 4%, var(--riq)); cursor: pointer; }
+  /* il grigio della pagina arriva fino alla barra nera in basso, anche dietro il mini-player (15/12, Matteo) */
+  body:not(.tema-riquadri) #player::before { content: ""; position: absolute; top: 0; bottom: 0; left: -8px; right: -8px; background: var(--riq); z-index: -1; pointer-events: none; }
   .pl-dx #pl-pannello { display: none; }
   .pl-tasti { right: 8px; bottom: 14px; }
   .pl-play { width: 40px; height: 40px; }
@@ -1160,8 +1162,7 @@ body.tema-copertina-grande .testa .avatar { border-radius: 50%; font-size: 84px;
 .sc-cr-piu svg { width: 12px; height: 12px; }
 /* credits nel pannello, come Spotify: nome (cliccabile) e sotto i ruoli */
 .carta.crediti .cr-riga { display: flex; flex-direction: column; gap: 2px; padding: 6px 0; }
-.carta.crediti .cr-riga a { font-weight: 700; font-size: 15px; width: fit-content; }
-.carta.crediti .cr-riga a:hover { text-decoration: underline; }
+.carta.crediti .cr-riga b { font-weight: 700; font-size: 15px; }  /* nomi non cliccabili (15/12, Matteo) */
 .carta.crediti .cr-riga small { color: var(--tenue); font-size: 13px; }
 .cr-vuoto { margin: 4px 0 0; font-size: 13px; }
 @media (max-width: 760px) { .sc-file .sc-cr-strum { font-size: 16px; height: 36px; } }  /* sotto i 16px iPhone ingrandisce la pagina */
@@ -1170,5 +1171,12 @@ body.tema-copertina-grande .testa .avatar { border-radius: 50%; font-size: 84px;
 .imp-colori button.adattivo { background: linear-gradient(135deg, #F2F2F2 0 50%, var(--col2) 50% 100%); }
 #vai-home.on, #vai-home.on:hover { color: var(--acc); }
 #schede a.on span { color: var(--acc); }
+/* scheda attiva più evidente (15/12, Matteo: "non si capisce cosa è selezionato"): icona piena e scritta bianca in grassetto,
+   le altre più spente */
+#schede a { color: color-mix(in srgb, var(--tenue) 60%, var(--nero)); }
+#schede a.on { color: var(--testo); font-weight: 700; }
+#schede a.on svg { fill: currentColor; }
 .cr-tasti { display: flex; gap: 8px; }
 .carta h3 .cr-tasti .btn svg { width: 12px; height: 12px; }
+/* scelta della lingua nella prima schermata (15/12) */
+.lingua-benvenuto { justify-content: center; margin: 0 0 22px; }

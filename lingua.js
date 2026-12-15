@@ -1,0 +1,358 @@
+// LINGUA (15/12, Matteo): In Place in inglese (di base) o in italiano, si sceglie alla prima apertura e nelle Impostazioni.
+// Il codice dell'app resta scritto in italiano: in inglese questo file traduce i testi che arrivano sullo schermo
+// (testi, title, placeholder, aria-label, finestre di conferma) con il dizionario qui sotto, scritto a mano frase per frase.
+// In italiano non fa niente. Testi composti ("5 brani · 18 min") si traducono a pezzi; i commenti e i testi scritti
+// da chi usa l'app non si toccano mai.
+// Chi ha già usato l'app (Dropbox collegato o solo ascolto) resta in italiano finché non cambia; chi apre un link
+// d'ascolto senza aver mai scelto segue la lingua del telefono.
+const Lingua = (() => {
+  const CHIAVE = 'inplace-lingua'
+  const leggi = k => { try { return localStorage.getItem(k) } catch { return null } }
+  const scrivi = (k, v) => { try { localStorage.setItem(k, v) } catch {} }
+  let lingua = leggi(CHIAVE)
+  if (lingua !== 'it' && lingua !== 'en') {
+    const giaUsata = leggi('bounces-refresh') || leggi('inplace-ascolto') === '1'
+    if (giaUsata) { lingua = 'it'; scrivi(CHIAVE, 'it') }
+    else if (/^#\/ascolta\//.test(location.hash)) lingua = /^it\b/i.test(navigator.language || '') ? 'it' : 'en'
+    else lingua = 'en'
+  }
+  const en = lingua === 'en'
+  document.documentElement.lang = lingua
+
+  const pl = (n, uno, tanti) => +n === 1 ? `1 ${uno}` : `${n} ${tanti}`
+
+  // --- frasi intere (anche pezzi di frase tra due tag) ---
+  const D = new Map(Object.entries({
+    // barra, menu, schede
+    'Home': 'Home', 'Libreria': 'Library', 'Progetti': 'Projects', 'Autori': 'Writers', 'Condivisi': 'Shared', 'Preferiti': 'Favorites',
+    'Indietro': 'Back', 'Cerca': 'Search', 'Cerca brani, progetti, autori': 'Search tracks, projects, writers', 'Account': 'Account', 'Crea': 'Create',
+    'Carica bounce': 'Upload bounces', 'Trascina qui: li metto io nel progetto giusto': 'Drop them here: I’ll put them in the right project',
+    'I file vanno nel progetto dell\'artista, letto dal nome': 'Files go to the artist’s project, read from the file name',
+    'Li metto io nel progetto giusto, leggendo il nome': 'I’ll put them in the right project, reading the file name',
+    'Impostazioni': 'Settings', 'Scollega Dropbox': 'Disconnect Dropbox', 'Importa da Inediti (Mac)': 'Import from Inediti (Mac)',
+    'Carica brani…': 'Upload tracks…', 'Nuovo progetto': 'New project', 'Nuova cartella': 'New folder', 'Nuova cartella...': 'New folder...',
+    'Ordina per': 'Sort by', 'Ordina i brani per': 'Sort tracks by', 'Sposta in': 'Move to', 'Altre opzioni': 'More options', 'Altro': 'More',
+    'Chiudi': 'Close', 'Annulla': 'Cancel', 'Salva': 'Save', 'Fatto': 'Done', 'Invia': 'Send', 'Aggiungi': 'Add', 'Togli': 'Remove',
+    'Elimina': 'Delete', 'Modifica': 'Edit', 'Modifica...': 'Edit...', 'Carica': 'Upload', 'Esci': 'Exit', 'Nuova': 'New',
+    'Riproduci': 'Play', 'Scarica': 'Download', 'Mostra tutto': 'Show all', 'Trascina per spostare': 'Drag to move',
+    // ordini
+    'Personalizzato': 'Custom', 'Alfabetico': 'Alphabetical', 'Più recenti': 'Newest', 'Più vecchi': 'Oldest', 'Più ascoltati': 'Most played',
+    'Ultimi ascoltati': 'Recently played', 'Ordine di chi l’ha condiviso': 'Order set by the sender',
+    // benvenuto e solo ascolto
+    'Tutti i tuoi bounce, al loro posto.': 'All your bounces, in place.',
+    'Progetti, versioni, commenti al minuto e link d\'ascolto per gli artisti. I file restano nel tuo Dropbox, in una cartella tutta per In Place: l\'app non vede nient\'altro.':
+      'Projects, versions, time-stamped comments and listening links for artists. Your files stay in your Dropbox, in a folder just for In Place: the app can’t see anything else.',
+    'Collega Dropbox': 'Connect Dropbox', 'Entra solo per ascoltare': 'Just listen',
+    'Scrivi per altri artisti o ti mandano dei provini? Tieni qui i link d’ascolto che ricevi: niente Dropbox, niente account.':
+      'Do you write for other artists, or do people send you demos? Keep the listening links you receive here: no Dropbox, no account.',
+    'Questo link d’ascolto non è valido o è incompleto.': 'This listening link isn’t valid or is incomplete.',
+    'Questo link d’ascolto non è più attivo: chiedi un link nuovo a chi te l’ha mandato.': 'This listening link is no longer active: ask whoever sent it for a new one.',
+    'I tuoi ascolti': 'Your listening links', 'Incolla un link d’ascolto': 'Paste a listening link', 'Link d’ascolto': 'Listening link', 'Link d\'ascolto': 'Listening link',
+    'Ancora niente': 'Nothing here yet', 'Ancora niente qui': 'Nothing here yet',
+    'Incolla qui sopra un link d’ascolto che ti hanno mandato, oppure aprilo con In Place: lo ritrovi qui ogni volta, sempre aggiornato con le versioni nuove.':
+      'Paste a listening link you received above, or open it with In Place: you’ll find it here every time, always updated with the new versions.',
+    'I link restano su questo dispositivo.': 'Links are saved on this device only.',
+    'Produci? Collega Dropbox': 'Producer? Connect Dropbox',
+    // libreria
+    'Progetto': 'Project', 'Autore': 'Writer', 'Condiviso con te': 'Shared with you', 'Condiviso': 'Shared', 'Scaricabile': 'Downloadable', 'Cartella': 'Folder',
+    'Qui finiscono i progetti che altri produttori ti condividono: apri il loro link d’ascolto con In Place.':
+      'Projects other producers share with you end up here: open their listening link with In Place.',
+    'Qui finiscono i progetti che altri produttori ti condividono: apri il loro link d’ascolto con In Place e si aggiungono da soli, oppure incollalo qui sopra.':
+      'Projects other producers share with you end up here: open their listening link with In Place and they’re added automatically, or paste it above.',
+    'Aggiungi con un link': 'Add with a link', 'Nessuna cartella. Creane una col +.': 'No folders. Create one with +.',
+    'Senza titolo': 'Untitled', 'Fissato': 'Pinned', 'Fissati': 'Pinned',
+    'Titolo': 'Title', 'Versione': 'Version', 'Tonalità': 'Key', 'Aggiunto': 'Added', 'Stato': 'Status', 'Artista': 'Artist',
+    'Modifica titolo, artista, autori...': 'Edit title, artist, writers...', 'SENZA AUDIO': 'NO AUDIO',
+    'Disponibile offline': 'Available offline', 'Scarico per l’offline': 'Downloading for offline', 'Rendi disponibile offline': 'Make available offline',
+    'Disponibile offline: tocca per toglierlo': 'Available offline: tap to remove',
+    'Numero di versione: scrivi 4 o V4': 'Version number: type 4 or V4', 'Versioni, testo e commenti': 'Versions, lyrics and comments',
+    'o trascina qui una cartella di bounce': 'or drop a folder of bounces here',
+    'Trascina una cartella di bounce per creare il primo progetto: i file vanno nel tuo Dropbox, in Applicazioni/Bounces Studio.':
+      'Drop a folder of bounces to create your first project: the files go to your Dropbox, in Apps/Bounces Studio.',
+    'Trascina qui file audio o una cartella per aggiungere brani. Sopra un brano diventa una nuova versione.':
+      'Drop audio files or a folder here to add tracks. Dropped on a track, it becomes a new version.',
+    // home
+    'Buonanotte': 'Good night', 'Buongiorno': 'Good morning', 'Buon pomeriggio': 'Good afternoon', 'Buonasera': 'Good evening',
+    'Aggiornati di recente': 'Recently updated', 'I tuoi autori': 'Your writers', 'Aggiunti di recente': 'Recently added',
+    'Commenti nuovi': 'New comments', 'Segna come letti': 'Mark as read', 'Ascolta da questo punto': 'Listen from this point',
+    'Il punto del brano': 'The point in the track', 'Ascolti dai link': 'Plays from links', 'Ascoltati di recente': 'Recently played',
+    'Ascolta un brano per almeno 10 secondi: qui trovi gli ultimi ascoltati e quante volte hai sentito ogni brano.':
+      'Listen to a track for at least 10 seconds: here you’ll find what you played last and how many times you played each track.',
+    'Tutti i progetti': 'All projects', 'Artista principale': 'Main artist',
+    // cerca
+    'Cerca nella tua musica': 'Search your music', 'Progetti, brani e autori: scrivi un titolo o un nome.': 'Projects, tracks and writers: type a title or a name.',
+    'Controlla l\'ortografia o prova un\'altra parola.': 'Check the spelling or try another word.',
+    'Risultato principale': 'Top result', 'Brani': 'Tracks', 'Tutti i brani': 'All tracks',
+    // progetto
+    'Progetto non trovato': 'Project not found', 'Autore non trovato': 'Writer not found', 'Cartella non trovata': 'Folder not found',
+    'Cambia copertina (o trascinaci un\'immagine)': 'Change cover (or drop an image on it)', 'Scegli foto': 'Choose photo',
+    'Togli dai fissati': 'Unpin', 'Fissa in alto nella libreria': 'Pin to the top of the library', 'Fissa nella libreria': 'Pin in the library',
+    'Aggiungi brani': 'Add tracks', 'Note del progetto': 'Project notes',
+    'La tua libreria': 'Your library', 'Salva in In Place': 'Save to In Place', 'lo ritrovi qui, senza account': 'you’ll find it here, no account needed',
+    'Nei tuoi ascolti': 'In your listening links', 'Nei tuoi Condivisi': 'In your Shared', 'Aggiungi ai tuoi ascolti': 'Add to your listening links',
+    'Aggiungi ai Condivisi': 'Add to Shared', 'Autore · i tuoi brani': 'Writer · your tracks', 'Ascolto condiviso': 'Shared with you',
+    'Scarica tutti i brani': 'Download all tracks', 'Privacy e segnalazioni': 'Privacy and reports',
+    'Cambia foto': 'Change photo', 'Metti una foto': 'Add a photo', 'Togli foto': 'Remove photo', 'Scrive spesso con': 'Often writes with',
+    'Playlist': 'Playlist', 'I tuoi preferiti finiscono qui': 'Your favorites end up here', 'Premi la stella su un brano.': 'Tap the star on a track.',
+    'Elimina cartella': 'Delete folder', 'Cartella vuota': 'Empty folder', 'Apri un progetto e dai “Sposta in” dal menu ⋯': 'Open a project and choose “Move to” from the ⋯ menu',
+    // pannello del brano
+    'Clicca per ascoltare da qui': 'Click to listen from here', 'Versioni': 'Versions', 'Ascolta questa versione': 'Listen to this version',
+    'attiva': 'active', 'Rendi attiva': 'Make active', 'Scarica l\'originale': 'Download the original', 'Carica audio': 'Upload audio',
+    'Elimina versione': 'Delete version', 'Info': 'Info', 'Stima BPM e tonalità dall\'audio': 'Estimate BPM and key from the audio',
+    'Analizza l\'audio': 'Analyze audio', 'Commenti': 'Comments', 'Vai a questo punto': 'Go to this point',
+    'Nessun commento. Mentre ascolti, scrivi qui: resta segnato il minuto.': 'No comments yet. Write here while you listen: the time is saved with it.',
+    'al minuto': 'at', 'Scrivi un commento': 'Write a comment', 'Credits': 'Credits', 'Esporta i credits in PDF, per la distribuzione': 'Export the credits as a PDF, for distribution',
+    'Autori, produttore, musicisti, missaggio e mastering: tocca Aggiungi': 'Writers, producer, musicians, mixing and mastering: tap Add',
+    'Testo': 'Lyrics', 'Il testo del brano': 'The lyrics of the track', 'Elimina brano': 'Delete track',
+    // ruoli e strumenti (credits)
+    'Compositore': 'Composer', 'Paroliere': 'Lyricist', 'Produttore': 'Producer', 'Musicista': 'Musician',
+    'Ingegnere di missaggio': 'Mixing engineer', 'Ingegnere di mastering': 'Mastering engineer',
+    'Chitarra': 'Guitar', 'Chitarra acustica': 'Acoustic guitar', 'Chitarra elettrica': 'Electric guitar', 'Basso': 'Bass', 'Batteria': 'Drums',
+    'Percussioni': 'Percussion', 'Pianoforte': 'Piano', 'Tastiere': 'Keyboards', 'Sintetizzatore': 'Synthesizer', 'Programmazione': 'Programming',
+    'Archi': 'Strings', 'Violino': 'Violin', 'Violoncello': 'Cello', 'Fiati': 'Horns', 'Tromba': 'Trumpet', 'Sassofono': 'Saxophone',
+    'Cori': 'Backing vocals', 'Voce': 'Vocals',
+    'INTERPRETI': 'PERFORMERS', 'SCRITTURA': 'WRITING', 'PRODUZIONE E TECNICA': 'PRODUCTION AND ENGINEERING', 'Nessun credit inserito': 'No credits added',
+    // scheda di caricamento e modifica
+    'Nuovo brano': 'New track', 'Modifica brano': 'Edit track', 'Nome': 'Name', 'Strumento: chitarra, basso...': 'Instrument: guitar, bass...',
+    'Aggiungi persona': 'Add person',
+    'Ho compilato solo quello che il nome del file dice di sicuro: il resto scrivilo tu, se ti serve.':
+      'I only filled in what the file name says for sure: add the rest yourself, if you need it.',
+    'Brano aggiornato': 'Track updated', 'Es. Matteo Milita, Trilussa': 'E.g. Matteo Milita, Trilussa', '. Separali con una virgola.': '. Separate them with a comma.',
+    'Di': 'By', 'Aggiungi uno che c\'è già': 'Add an existing one', 'Autori salvati': 'Writers saved', 'Autori tolti': 'Writers removed',
+    'Dove lo metto?': 'Where should it go?', 'Nel nome di': 'The name of', 'non c\'è l\'artista.': 'doesn’t include the artist.',
+    'Nuovo progetto: nome dell\'artista': 'New project: artist name', 'Oppure in un progetto che c\'è già': 'Or in an existing project',
+    'Sistema la copertina': 'Adjust the cover', 'Sistema la foto': 'Adjust the photo', 'Zoom': 'Zoom', 'Usa questa': 'Use this',
+    'Trascina per spostarla, usa il cursore (o due dita, o la rotella) per ingrandirla.': 'Drag to move it; use the slider (or two fingers, or the scroll wheel) to zoom in.',
+    // player
+    'In ascolto': 'Now listening', 'In riproduzione da': 'Playing from', 'In riproduzione': 'Now playing', 'Casuale': 'Shuffle',
+    'Riproduzione casuale': 'Shuffle', 'Precedente': 'Previous', 'Successivo': 'Next', 'Ripeti': 'Repeat', 'Ripeti il brano': 'Repeat track',
+    'Play / pausa': 'Play / pause', 'Play / pausa (spazio)': 'Play / pause (space)', 'Precedente (Maiusc + ←)': 'Previous (Shift + ←)',
+    'Successivo (Maiusc + →)': 'Next (Shift + →)', 'Commenta a questo punto del brano': 'Comment at this point in the track', 'Muto': 'Mute',
+    'Commenta': 'Comment', 'Resta segnato il punto in cui sei': 'It’s saved at the point you’re at', 'Apri il brano': 'Open the track',
+    // menu del progetto e del brano
+    'Copia link d’ascolto': 'Copy listening link', 'Interrompi condivisione': 'Stop sharing', 'Condividi link d’ascolto': 'Share listening link',
+    'Blocca il download a chi ascolta': 'Block downloads for listeners', 'Permetti il download a chi ascolta': 'Allow downloads for listeners',
+    'Esporta i credits (PDF)': 'Export credits (PDF)', 'Togli da offline': 'Remove from offline', 'Scegli copertina': 'Choose cover',
+    'Togli copertina': 'Remove cover', 'Cambia colore': 'Change color', 'Togli dalla cartella': 'Remove from folder', 'Elimina progetto': 'Delete project',
+    'Carica l’audio': 'Upload the audio', 'Togli dai Preferiti': 'Remove from Favorites', 'Aggiungi ai Preferiti': 'Add to Favorites',
+    'Nuova versione...': 'New version...', 'Vai al progetto': 'Go to project', 'Scarica il file': 'Download the file',
+    // finestre
+    'Chi lo apre ascolta tutti i brani di questo autore, da tutti i progetti, con l’artista per cui è ognuno: senza account e senza poterli modificare. Il link resta sempre lo stesso: i brani nuovi col suo nome nel titolo e le versioni nuove arrivano da soli. Lo spegni dal menu ⋯ → Interrompi condivisione.':
+      'Whoever opens it can listen to all of this writer’s tracks, from every project, with the artist each one is for: no account needed, and no way to edit them. The link always stays the same: new tracks with their name in the title and new versions show up automatically. You can turn it off from the ⋯ menu → Stop sharing.',
+    'Chi lo apre ascolta i brani di questo progetto, senza account e senza poterli modificare. Il link resta sempre lo stesso: quando carichi una versione nuova o aggiungi brani, chi lo riapre sente gli aggiornamenti. Lo spegni dal menu ⋯ → Interrompi condivisione.':
+      'Whoever opens it can listen to the tracks in this project, with no account and no way to edit them. The link always stays the same: when you upload a new version or add tracks, anyone who opens it again hears the updates. You can turn it off from the ⋯ menu → Stop sharing.',
+    'Copia link': 'Copy link',
+    'Tocca Salva e scegli “Salva in File” (o AirDrop, WhatsApp...).': 'Tap Save and choose “Save to Files” (or AirDrop, WhatsApp...).',
+    // impostazioni
+    'Lingua': 'Language', 'Download per l\'offline': 'Offline downloads', 'Leggera': 'Light', 'Originale': 'Original',
+    'Leggera: MP3 a 320 kbps, circa 7 MB a brano invece di 30. La fa il dispositivo scaricando il brano e resta solo qui: su Dropbox non si aggiunge niente.':
+      'Light: 320 kbps MP3, about 7 MB per track instead of 30. Your device makes it while downloading the track and it stays only here: nothing is added to Dropbox.',
+    'Brano che c\'è già': 'Track that already exists', 'Nuova versione': 'New version', 'Brano a parte': 'Separate track',
+    'Caricando un file con lo stesso titolo di un brano: lo aggiunge alle sue versioni, o fa un altro brano nella lista, distinto dal numero di V. Trascinarlo sopra un brano fa sempre una nuova versione.':
+      'When you upload a file with the same title as a track: add it to that track’s versions, or make a separate track in the list, told apart by its V number. Dropping it on a track always makes a new version.',
+    'Sul dispositivo': 'On this device', 'Niente offline': 'Nothing offline', 'Togli tutti i download': 'Remove all downloads',
+    'Colore': 'Color', 'Del tema': 'Theme’s', 'Bianco': 'White', 'Giallo': 'Yellow', 'Lilla': 'Lilac', 'Azzurro': 'Light blue', 'Rosa': 'Pink',
+    'Rosso': 'Red', 'Blu': 'Blue', 'Turchese': 'Turquoise', 'Adattivo': 'Adaptive',
+    'Adattivo: prende il colore della copertina di quello che suoni': 'Adaptive: takes the color of the cover of what you’re playing',
+    'Adattivo: bianco, e quando suoni un brano prende il colore della copertina del suo progetto (l’ultimo cerchio). Vale per questo dispositivo.':
+      'Adaptive: white, and when you play a track it takes the color of its project’s cover (the last circle). Applies to this device.',
+    'Il colore di tasti, brano in ascolto e waveform. L’ultimo cerchio è Adattivo: prende il colore della copertina di quello che suoni. Vale per questo dispositivo.':
+      'The color of buttons, the playing track and waveforms. The last circle is Adaptive: it takes the color of the cover of what you’re playing. Applies to this device.',
+    'Tema': 'Theme', 'Carica tema…': 'Load theme…',
+    'Un file .inplace-tema cambia colori, font e disposizione dell\'app. Vale per questo dispositivo; Originale torna all\'aspetto di In Place.':
+      'An .inplace-tema file changes the app’s colors, fonts and layout. Applies to this device; Original goes back to the In Place look.',
+    'Dropbox': 'Dropbox', 'Supporto, privacy e licenze': 'Support, privacy and licenses', 'Supporto': 'Support', 'Privacy': 'Privacy',
+    'Licenze open source': 'Open source licenses',
+    // commenti di chi ascolta
+    'Cancella il tuo commento': 'Delete your comment', 'Segnala o nascondi': 'Report or hide', 'Segnala': 'Report',
+    'Ancora nessun commento su questo brano.': 'No comments on this track yet.', 'Nome o soprannome': 'Name or nickname',
+    'Segnalazione commento': 'Comment report',
+    // avvisi
+    'Senza rete: qui non c’è niente di scaricato': 'Offline: nothing here is downloaded', 'Nessun brano con l’audio qui': 'No tracks with audio here',
+    'Questo brano non ha ancora l’audio': 'This track has no audio yet', 'Senza rete: questo brano non è scaricato sul dispositivo': 'Offline: this track isn’t downloaded to this device',
+    'Non riesco a riprodurre questo file': 'Can’t play this file', 'Tolto dai Preferiti': 'Removed from Favorites', 'Aggiunto ai Preferiti': 'Added to Favorites',
+    'Nessun brano con l’audio da condividere': 'No tracks with audio to share', 'Preparo il link d’ascolto': 'Preparing the listening link',
+    'Nessun file audio (wav, aiff, mp3, m4a, flac)': 'No audio files (wav, aiff, mp3, m4a, flac)', 'Nessun file audio': 'No audio files',
+    'PDF dei credits scaricato': 'Credits PDF downloaded', 'Non è un file audio': 'Not an audio file', 'Audio caricato': 'Audio uploaded',
+    'Nuova versione caricata': 'New version uploaded', 'Scegli un’immagine (jpg, png, webp)': 'Choose an image (jpg, png, webp)',
+    'Non riesco ad aprire questa immagine': 'Can’t open this image', 'Foto salvata': 'Photo saved', 'Foto tolta': 'Photo removed',
+    'Questo telefono non riesce a salvare i file da qui': 'This phone can’t save files from here', 'Non riesco a scaricare': 'Can’t download',
+    'Brano pronto': 'Track ready', 'Inediti non risponde: avvialo sul Mac': 'Inediti isn’t responding: start it on the Mac',
+    'Da Inediti è già tutto qui': 'Everything from Inediti is already here', 'Importo da Inediti': 'Importing from Inediti',
+    'Chi ha il link ora può scaricare i brani': 'Anyone with the link can now download the tracks', 'Dal link non si scarica più': 'Downloads from the link are now off',
+    'Brani in ordine alfabetico': 'Tracks in alphabetical order', 'Condivisione interrotta': 'Sharing stopped', 'Link copiato': 'Link copied',
+    'Selezionalo e copialo a mano (Cmd+C)': 'Select it and copy it manually (Cmd+C)', 'Lo scarico appena torna la rete': 'I’ll download it when you’re back online',
+    'Scarico sul dispositivo: lo senti anche senza rete': 'Downloading to this device: you can listen offline too', 'Tolto da offline': 'Removed from offline',
+    'Trascina i progetti dalla maniglia a destra': 'Drag projects by the handle on the right', 'Nessun brano nel progetto': 'No tracks in this project',
+    'Spostato': 'Moved', 'Tolto dalla cartella': 'Removed from folder', 'Analizzo...': 'Analyzing...', 'Non sono riuscito a stimarli': 'Couldn’t estimate them',
+    'Analisi non riuscita': 'Analysis failed', 'Questo non sembra un link d’ascolto di In Place': 'This doesn’t look like an In Place listening link',
+    'Non è un file tema di In Place': 'Not an In Place theme file', 'Testo e superficie del tema hanno poco contrasto: non si leggerebbe': 'The theme’s text and background have too little contrast: it wouldn’t be readable',
+    'Il CSS del tema è troppo lungo': 'The theme’s CSS is too long', 'File troppo grande per un tema (massimo 3 MB)': 'File too large for a theme (3 MB max)',
+    'Il file non si legge: non è un tema di In Place': 'Can’t read the file: it’s not an In Place theme', 'Download tolti': 'Downloads removed',
+    'Di nuovo online': 'Back online', 'Collega Dropbox per caricare i bounce in In Place': 'Connect Dropbox to upload bounces to In Place',
+    'Tolto dai tuoi ascolti': 'Removed from your listening links', 'Tolto da Condivisi': 'Removed from Shared', 'Salvato nei tuoi ascolti': 'Saved to your listening links',
+    'Aggiunto ai tuoi Condivisi': 'Added to your Shared', '1 link d’ascolto spostato nei Condivisi': '1 listening link moved to Shared',
+    'Aggiornato: ci sono novità in questo progetto': 'Updated: there’s something new in this project', 'Dropbox collegato': 'Dropbox connected',
+    'Senza rete: suonano i brani scaricati': 'Offline: downloaded tracks will play', 'Nuovo commento': 'New comment',
+    'Su questo brano i commenti non sono ancora attivi: chiedi a chi ti ha mandato il link di riaprire In Place': 'Comments aren’t active on this track yet: ask whoever sent you the link to reopen In Place',
+    'Non sono riuscito a cancellarlo': 'Couldn’t delete it', 'Commento inviato': 'Comment sent', 'Troppi commenti di fila: riprova tra un po’': 'Too many comments in a row: try again in a bit',
+    'Commento non inviato: controlla la connessione': 'Comment not sent: check your connection', 'Spazio finito sul dispositivo': 'No space left on this device',
+    'Collegamento a Dropbox annullato': 'Dropbox connection canceled', 'Collegamento a Dropbox non riuscito': 'Couldn’t connect to Dropbox',
+    'Non sei collegato a Dropbox': 'You’re not connected to Dropbox', 'Accesso a Dropbox scaduto: ricollegalo': 'Dropbox access expired: connect it again',
+    'Senza rete: collegati una volta per avere la libreria anche offline': 'Offline: connect once to have your library offline too',
+    'Non riesco a salvare su Dropbox: riprova': 'Can’t save to Dropbox: try again', 'Non trovato': 'Not found', 'È l\'unica versione: elimina il brano': 'It’s the only version: delete the track',
+    'Commento vuoto': 'Empty comment', 'Da smistare': 'Unsorted', 'rete lenta': 'slow connection',
+    // conferme
+    'Uscire dalla modalità ascolto? I link salvati su questo dispositivo spariscono.': 'Leave listening mode? The links saved on this device will disappear.',
+    'Chi ha il link potrà scaricare i WAV originali e girarli ad altri: interrompere la condivisione non toglie le copie già scaricate.\n\nFallo solo per brani tuoi, o se l’artista o l’etichetta sono d’accordo. Permetti il download?':
+      'Anyone with the link will be able to download the original WAVs and pass them on: stopping sharing doesn’t remove copies already downloaded.\n\nOnly do this for your own tracks, or if the artist or label agrees. Allow downloads?',
+    'Interrompere la condivisione? Il link d’ascolto smette di funzionare per tutti quelli a cui l’hai mandato.': 'Stop sharing? The listening link will stop working for everyone you sent it to.',
+    'Togliere i brani da questo dispositivo? Restano su Dropbox: senza rete però non si sentono più.': 'Remove the tracks from this device? They stay on Dropbox, but you won’t be able to play them offline.',
+    'Scollegare Dropbox da questo dispositivo? I tuoi file restano dove sono.': 'Disconnect Dropbox from this device? Your files stay where they are.',
+    'Interrompere la condivisione? Il link d’ascolto dell’autore smette di funzionare per chi ce l’ha.': 'Stop sharing? The writer’s listening link will stop working for anyone who has it.',
+    'Eliminare la cartella? I progetti dentro restano nella libreria.': 'Delete the folder? The projects inside stay in your library.',
+    'Togliere tutti i brani scaricati da questo dispositivo? Restano su Dropbox.': 'Remove all downloaded tracks from this device? They stay on Dropbox.',
+  }))
+
+  // --- frasi con dentro numeri o nomi ---
+  const P = [
+    [/^(\d+) bran[oi]$/, (_, n) => pl(n, 'track', 'tracks')],
+    [/^(\d+) brani nuovi$/, (_, n) => `${n} new tracks`],
+    [/^Carica (\d+) brani$/, (_, n) => `Upload ${n} tracks`],
+    [/^(\d+) progett[io]$/, (_, n) => pl(n, 'project', 'projects')],
+    [/^(\d+) ascolt[io]$/, (_, n) => pl(n, 'play', 'plays')],
+    [/^(\d+) comment[io]$/, (_, n) => pl(n, 'comment', 'comments')],
+    [/^(\d+) commenti nuovi$/, (_, n) => `${n} new comments`],
+    [/^(\d+) version[ei]$/, (_, n) => pl(n, 'version', 'versions')],
+    [/^(\d+) comm\.$/, (_, n) => `${n} comm.`],
+    [/^(\d+) dal link$/, (_, n) => `${n} from links`],
+    [/^(\d+) senza audio$/, (_, n) => `${n} without audio`],
+    [/^(\d+) bran[oi] in (\d+) progett[io]$/, (_, a, b) => `${pl(a, 'track', 'tracks')} in ${pl(b, 'project', 'projects')}`],
+    [/^(\d+) bran[oi] offline$/, (_, n) => `${pl(n, 'track', 'tracks')} offline`],
+    [/^([\d.]+) MB usati$/, (_, n) => `${n} MB used`],
+    [/^oggi$/, () => 'today'], [/^ieri$/, () => 'yesterday'],
+    [/^(\d+) giorni fa$/, (_, n) => `${n} days ago`],
+    [/^(\d+) sett\. fa$/, (_, n) => +n === 1 ? '1 week ago' : `${n} weeks ago`],
+    [/^In media fino a$/, () => 'On average up to'],
+    [/^Scarico per l’offline: (\d+) di (\d+)$/, (_, a, b) => `Downloading for offline: ${a} of ${b}`],
+    [/^su (.+)$/, (_, x) => `on ${x}`],
+    [/^Blocca (.+)$/, (_, x) => `Block ${x}`],
+    [/^Commento a (\d[\d:]*)$/, (_, x) => `Comment at ${x}`],
+    [/^Nascondi i commenti di (.+)$/, (_, x) => `Hide comments from ${x}`],
+    [/^Non vedi più i commenti di (.+)$/, (_, x) => `You no longer see comments from ${x}`],
+    [/^Questi (\d+) brani non hanno l'artista nel nome:$/, (_, n) => `These ${n} tracks don’t have the artist in their name:`],
+    [/^e altri (\d+)$/, (_, n) => `and ${n} more`],
+    [/^Preparo (.+?) \((\d+) di (\d+)\)$/, (_, x, a, b) => `Preparing ${x} (${a} of ${b})`],
+    [/^Scarico (.+?) \((\d+) di (\d+)\)$/, (_, x, a, b) => `Downloading ${x} (${a} of ${b})`],
+    [/^Preparo (.+)$/, (_, x) => `Preparing ${x}`],
+    [/^Scarico (.+)$/, (_, x) => `Downloading ${x}`],
+    [/^Brano caricato in (.+)$/, (_, x) => `Track uploaded to ${x}`],
+    [/^(\d+) brani caricati in (.+)$/, (_, n, x) => `${n} tracks uploaded to ${x}`],
+    [/^Importati (\d+) progetti da Inediti$/, (_, n) => `Imported ${n} projects from Inediti`],
+    [/^(\d+) link d’ascolto spostati nei Condivisi$/, (_, n) => `${n} listening links moved to Shared`],
+    [/^Nuovo commento di (.+) su (.+)$/, (_, a, b) => `New comment from ${a} on ${b}`],
+    [/^(\d+) commenti nuovi di (.+) su (.+)$/, (_, n, a, b) => `${n} new comments from ${a} on ${b}`],
+    [/^Tema “(.+)” attivo$/, (_, x) => `Theme “${x}” on`],
+    [/^Nessun risultato per “(.*)”$/, (_, x) => `No results for “${x}”`],
+    [/^Collegato come (.+)\. I file restano nel tuo Dropbox, in Applicazioni\/Bounces Studio\.$/, (_, x) => `Connected as ${x}. Your files stay in your Dropbox, in Apps/Bounces Studio.`],
+    [/^Collegato\. I file restano nel tuo Dropbox, in Applicazioni\/Bounces Studio\.$/, () => 'Connected. Your files stay in your Dropbox, in Apps/Bounces Studio.'],
+    [/^(.*)\. Chi ti ha mandato il link lo vede nel brano, a questo punto preciso\.$/s, (_, x) => `${x}. Whoever sent you the link will see it on the track, at this exact point.`],
+    [/^Nome e commento si salvano sul server di In Place \(Cloudflare, UE\) finché il link è attivo, al massimo 12 mesi\. Puoi cancellarli da qui o scrivendo a (\S+)\.$/,
+      (_, x) => `Your name and comment are stored on the In Place server (Cloudflare, EU) while the link is active, for up to 12 months. You can delete them here or by writing to ${x}.`],
+    [/^Brani inediti condivisi con In Place\. (Puoi scaricarli per te|Sono qui per l’ascolto): non girare il link e non diffonderli senza il permesso dell’autore\. Chi te li ha mandati vede quante volte vengono ascoltati, in forma anonima\.$/,
+      (_, x) => `Unreleased tracks shared with In Place. ${x === 'Puoi scaricarli per te' ? 'You can download them for yourself' : 'They’re here for listening only'}: don’t forward the link or share them without the writer’s permission. Whoever sent them can see how many times they’re played, anonymously.`],
+    [/^Porto su In Place (\d+) progetti da Inediti\? L'audio che c'è va nel tuo Dropbox\.$/, (_, n) => `Bring ${n} projects from Inediti into In Place? Their audio goes to your Dropbox.`],
+    [/^Eliminare “(.+)” con tutti i brani\? Non si può annullare\.$/s, (_, x) => `Delete “${x}” and all its tracks? This can’t be undone.`],
+    [/^Eliminare “(.+)” con tutte le versioni\? Non si può annullare\.$/s, (_, x) => `Delete “${x}” and all its versions? This can’t be undone.`],
+    [/^Eliminare la versione (.+?) e i suoi commenti\? Non si può annullare\.$/, (_, x) => `Delete version ${x} and its comments? This can’t be undone.`],
+    [/^Eliminare la versione (.+)\? Non si può annullare\.$/, (_, x) => `Delete version ${x}? This can’t be undone.`],
+    [/^Bloccare (.+)\? Spariscono tutti i suoi commenti e quelli nuovi col suo nome non arrivano più\.$/s,
+      (_, x) => `Block ${x}? All their comments disappear and new ones under their name won’t come through anymore.`],
+  ]
+
+  function pezzo(s) {
+    if (D.has(s)) return D.get(s)
+    for (const [re, f] of P) { const m = s.match(re); if (m) return f(...m) }
+    return null
+  }
+  // testi composti: "2026 • 5 brani, 18 min", "Cartella · 3 progetti", "V2 · MIX · 3 versioni"
+  const SEP = /(\s*[·•]\s*|,\s+)/
+  function traduci(s) {
+    if (!en || !s) return s
+    const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s)
+    let c = m[2]
+    if (!c) return s
+    let r = pezzo(c)
+    // a capo e rientri dentro i template dell'app contano come uno spazio
+    if (r == null && /\n/.test(c) && !/\n\n/.test(c)) { c = c.replace(/\s*\n\s*/g, ' '); r = pezzo(c) }
+    if (r == null && SEP.test(c)) {
+      let cambiato = false
+      const parti = c.split(SEP).map((p, i) => { if (i % 2 || !p) return p; const t = pezzo(p); if (t == null) return p; cambiato = true; return t })
+      if (cambiato) r = parti.join('')
+    }
+    return r == null ? s : m[1] + r + m[3]
+  }
+
+  // --- sullo schermo ---
+  // mai tradotti: i commenti, i testi scritti, il codice
+  const SALTA = 'script, style, textarea, .h-testo, .commento p, .co-riga p, [data-no-lingua]'
+  const ATTR = ['title', 'placeholder', 'aria-label']
+  function nodo(n) {
+    if (n.nodeType === 3) {
+      const p = n.parentElement
+      if (!p || p.closest(SALTA)) return
+      const t = traduci(n.data)
+      if (t !== n.data) n.data = t
+    } else if (n.nodeType === 1) {
+      if (n.closest(SALTA)) { if (n.matches('textarea')) attributi(n); return }
+      attributi(n)
+      const w = document.createTreeWalker(n, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+        // dei campi di testo si traduce il suggerimento (placeholder), mai quello che c'è scritto
+        acceptNode: x => x.nodeType === 1 && x.matches(SALTA) ? (x.matches('textarea') && attributi(x), NodeFilter.FILTER_REJECT) : NodeFilter.FILTER_ACCEPT })
+      let x
+      while ((x = w.nextNode())) {
+        if (x.nodeType === 3) { const t = traduci(x.data); if (t !== x.data) x.data = t }
+        else attributi(x)
+      }
+    }
+  }
+  function attributi(el) {
+    for (const a of ATTR) { const v = el.getAttribute(a); if (v) { const t = traduci(v); if (t !== v) el.setAttribute(a, t) } }
+    // strumenti proposti nei credits: si scrivono nella lingua di chi li sceglie
+    if (el.tagName === 'OPTION' && el.parentElement?.id === 'sc-strumenti') { const v = el.value, t = traduci(v); if (t !== v) el.value = t }
+  }
+  if (en) {
+    const parti = () => {
+      nodo(document.documentElement)
+      new MutationObserver(ms => {
+        for (const m of ms) {
+          if (m.type === 'childList') m.addedNodes.forEach(nodo)
+          else if (m.type === 'characterData') nodo(m.target)
+          else if (m.type === 'attributes') attributi(m.target)
+        }
+      }).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTR })
+    }
+    parti()
+    const conferma = window.confirm.bind(window)
+    window.confirm = m => conferma(traduci(String(m)))
+  }
+
+  // --- scelta della lingua: bottoni con data-lingua (prima schermata e Impostazioni) ---
+  function imposta(l) {
+    if (l === lingua) return
+    scrivi(CHIAVE, l)
+    location.reload()
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest?.('[data-lingua]')
+    if (!b) return
+    e.preventDefault(); e.stopPropagation()
+    imposta(b.dataset.lingua)
+  }, true)
+  // la parte nativa dell'app iOS (schermata senza rete, finestre di conferma) usa la stessa lingua
+  try { window.webkit?.messageHandlers?.inplace?.postMessage({ tipo: 'lingua', lingua }) } catch {}
+
+  const scelta = () => `<div class="imp-scelta" data-no-lingua><button data-lingua="en" class="${en ? 'on' : ''}">English</button><button data-lingua="it" class="${en ? '' : 'on'}">Italiano</button></div>`
+  return { lingua, en, t: traduci, locale: en ? 'en-US' : 'it-IT', scelta }
+})()
+const tr = Lingua.t

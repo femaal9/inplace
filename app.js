@@ -62,7 +62,7 @@ function tempo(s) {
 }
 const minuti = s => s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min` : `${Math.max(1, Math.round(s / 60))} min`
 // colonna "Aggiunto" dei brani: il giorno preciso, non "3 sett. fa" (12/12, Matteo)
-const giornoPreciso = t => t ? new Date(t * 1000).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
+const giornoPreciso = t => t ? new Date(t * 1000).toLocaleDateString(Lingua.locale, { day: 'numeric', month: 'short', year: 'numeric' }) : ''
 function quando(t) {
   if (!t) return ''
   const d = new Date(t * 1000), oggi = new Date(), giorni = Math.round((new Date(oggi.toDateString()) - new Date(d.toDateString())) / 864e5)
@@ -70,7 +70,7 @@ function quando(t) {
   if (giorni === 1) return 'ieri'
   if (giorni < 7) return `${giorni} giorni fa`
   if (giorni < 28) return `${Math.floor(giorni / 7)} sett. fa`
-  return d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: d.getFullYear() === oggi.getFullYear() ? undefined : 'numeric' })
+  return d.toLocaleDateString(Lingua.locale, { day: 'numeric', month: 'short', year: d.getFullYear() === oggi.getFullYear() ? undefined : 'numeric' })
 }
 const nBrani = n => n === 1 ? '1 brano' : `${n} brani`
 // sotto il nome di un progetto (15/12, Matteo: per CIL si leggeva "Cil" e non il numero): i brani sempre, l'artista solo se dice qualcosa in più del titolo
@@ -378,6 +378,7 @@ function benvenuto(msg = '') {
     <p>Progetti, versioni, commenti al minuto e link d'ascolto per gli artisti. I file restano nel tuo Dropbox,
       in una cartella tutta per In Place: l'app non vede nient'altro.</p>
     ${msg ? `<p class="muted">${esc(msg)}</p>` : ''}
+    ${Lingua.scelta().replace('imp-scelta', 'imp-scelta lingua-benvenuto')}
     <button class="btn pieno grande" data-az="entra">Collega Dropbox</button>
     <div class="solo-ascolto"><button class="btn grande" data-az="solo-ascolto">Entra solo per ascoltare</button>
       <small>Scrivi per altri artisti o ti mandano dei provini? Tieni qui i link d’ascolto che ricevi: niente Dropbox, niente account.</small></div></div>`
@@ -977,7 +978,7 @@ function pannello() {
     </div>
     <div class="carta crediti"><h3>Credits<span class="cr-tasti">${creditiDi(b, x).length ? `<button class="btn" data-az="modifica-brano">${IC.matita} Modifica</button>` : `<button class="btn" data-az="modifica-brano">${IC.piu} Aggiungi</button>`}<button class="btn" data-az="crediti-brano" title="Esporta i credits in PDF, per la distribuzione">PDF</button></span></h3>
       ${(() => { const art = b.artista || x.interprete || p.artista || '', cr = creditiDi(b, x)
-        return `${art ? `<div class="cr-riga"><a href="#/progetto/${p.id}">${esc(art)}</a><small>Artista principale</small></div>` : ''}${cr.map(c => `<div class="cr-riga"><a href="#/autore/${encodeURIComponent(norm(c.n))}">${esc(c.n)}</a><small>${esc(ruoliScritti(c))}</small></div>`).join('')}${cr.length ? '' : `<p class="muted cr-vuoto">Autori, produttore, musicisti, missaggio e mastering: tocca Aggiungi</p>`}` })()}
+        return `${art ? `<div class="cr-riga"><b>${esc(art)}</b><small>Artista principale</small></div>` : ''}${cr.map(c => `<div class="cr-riga"><b>${esc(c.n)}</b><small>${esc(ruoliScritti(c))}</small></div>`).join('')}${cr.length ? '' : `<p class="muted cr-vuoto">Autori, produttore, musicisti, missaggio e mastering: tocca Aggiungi</p>`}` })()}
     </div>
     <div class="carta"><h3>Testo</h3>
       <textarea class="campo" data-brano="nota" rows="8" placeholder="Il testo del brano">${esc(b.nota)}</textarea>
@@ -2167,7 +2168,7 @@ function pdfCrediti(brani, titolo) {
   const linea = (yy, spessore = 0.5, grigio = 0.88) => ops.push(`${grigio} G ${spessore} w ${M} ${yy.toFixed(1)} m ${W - M} ${yy.toFixed(1)} l S`)
   const nuovaPagina = () => { pagine.push(ops.join('\n')); ops = []; y = H - M }
   const spazio = h => { if (y - h < M) nuovaPagina() }
-  const oggi = new Date().toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })
+  const oggi = new Date().toLocaleDateString(Lingua.locale, { day: 'numeric', month: 'long', year: 'numeric' })
   testo('Credits', M, y - 20, 22, true)
   const dopoC = M + larghezza('Credits', 22, true) + 14
   testo(taglia(titolo, 13, W - M - dopoC - 20 - larghezza(oggi, 9), false), dopoC, y - 20, 13)
@@ -2175,9 +2176,9 @@ function pdfCrediti(brani, titolo) {
   y -= 32; linea(y, 1.5, 0); y -= 26
   for (const b of brani) {
     const x = S.info.get(b.id) || scomponi(b.titolo), cr = creditiDi(b, x), art = b.artista || x.interprete || artistaDi(S.perId.get(b.progetto_id))
-    const di = ks => cr.filter(c => c.r.some(r => ks.includes(r))).map(c => [c.n, c.r.filter(r => ks.includes(r)).map(r => r === 'musicista' && c.s ? c.s : NOMI_RUOLI[r]).join(', ')])
-    const gruppi = [['INTERPRETI', [...(art ? [[art, 'Artista principale']] : []), ...di(['musicista'])]],
-      ['SCRITTURA', di(['compositore', 'paroliere'])], ['PRODUZIONE E TECNICA', di(['produttore', 'mix', 'master'])]].filter(g => g[1].length)
+    const di = ks => cr.filter(c => c.r.some(r => ks.includes(r))).map(c => [c.n, c.r.filter(r => ks.includes(r)).map(r => r === 'musicista' && c.s ? c.s : tr(NOMI_RUOLI[r])).join(', ')])
+    const gruppi = [[tr('INTERPRETI'), [...(art ? [[art, tr('Artista principale')]] : []), ...di(['musicista'])]],
+      [tr('SCRITTURA'), di(['compositore', 'paroliere'])], [tr('PRODUZIONE E TECNICA'), di(['produttore', 'mix', 'master'])]].filter(g => g[1].length)
     // un brano non si spezza tra due pagine, se ci sta in una
     const alto = 24 + gruppi.reduce((t, g) => t + 20 + g[1].length * 20, 0) + 28
     spazio(Math.min(alto, H - 2 * M))
@@ -2194,7 +2195,7 @@ function pdfCrediti(brani, titolo) {
         y -= 6; linea(y)
       }
     }
-    if (!cr.length && !art) { y -= 14; testo('Nessun credit inserito', M, y, 10, false, 0.5) }
+    if (!cr.length && !art) { y -= 14; testo(tr('Nessun credit inserito'), M, y, 10, false, 0.5) }
     y -= 28
   }
   pagine.push(ops.join('\n'))
@@ -2502,7 +2503,7 @@ async function nuovoProgetto(dati = {}) {
   return r.id
 }
 async function nuovaCartella(pid = null) {
-  const r = await api('POST', '/api/cartelle', { titolo: 'Nuova cartella' })
+  const r = await api('POST', '/api/cartelle', { titolo: tr('Nuova cartella') })
   if (pid) await api('PATCH', `/api/progetti/${pid}`, { cartella_id: r.id })
   S.filtro = 'cartelle'
   await caricaLib()
@@ -3027,6 +3028,8 @@ $('#pl-pannello').innerHTML = IC.pannello
 $('#pl-commenta').innerHTML = IC.commento
 $('#pl-commenta').addEventListener('click', e => { e.stopPropagation(); finestraCommento() })
 $('#pl-cuore').innerHTML = IC.cuore
+// toccando Home, Progetti o Condivisi la scheda del brano si chiude (15/12, Matteo: prima solo con la X)
+$$('#schede a').forEach(a => a.addEventListener('click', () => { if (S.pann) { S.pann = null; ridisegna() } }))
 const schede = $$('#schede a span')
 schede[0].innerHTML = IC.casaTab
 schede[1].innerHTML = IC.libreria
@@ -3277,6 +3280,7 @@ async function impostazioni() {
     const spazio = await Off.spazio(), nOff = Off.file.size
     fondo.innerHTML = `<div class="modale impostazioni">
       <h3>Impostazioni</h3>
+      <div class="imp"><b>Lingua</b>${Lingua.scelta()}</div>
       <div class="imp"><b>Download per l'offline</b>
         ${scelta('qualita-offline', [['leggera', 'Leggera'], ['originale', 'Originale']], Imp.get('qualita-offline', 'leggera'))}
         <small>Leggera: MP3 a 320 kbps, circa 7 MB a brano invece di 30. La fa il dispositivo scaricando il brano e resta solo qui: su Dropbox non si aggiunge niente.</small></div>

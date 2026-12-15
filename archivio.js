@@ -454,7 +454,7 @@ const ROTTE = {
 
   'POST progetti': (_, d) => {
     const id = nuovoId(), ora = adesso(), sfondo = 1 + Math.floor(Math.random() * 10)
-    Archivio.cambia(l => l.progetti.push({ id, titolo: d.titolo || 'Nuovo progetto', artista: d.artista || '', nota: '', cover: null,
+    Archivio.cambia(l => l.progetti.push({ id, titolo: d.titolo || tr('Nuovo progetto'), artista: d.artista || '', nota: '', cover: null,
       sfondo, fissato: 0, cartella_id: d.cartella_id || null, creato: ora, modificato: ora }))
     return { id }
   },
@@ -588,7 +588,7 @@ const ROTTE = {
 
   'POST cartelle': (_, d) => {
     const id = nuovoId(), creato = adesso()
-    Archivio.cambia(l => l.cartelle.push({ id, titolo: d.titolo || 'Nuova cartella', creato }))
+    Archivio.cambia(l => l.cartelle.push({ id, titolo: d.titolo || tr('Nuova cartella'), creato }))
     return { id }
   },
   'PATCH cartelle/:id': (n, d) => Archivio.cambia(l => { const c = l.cartelle.find(x => x.id === n); if (c && d.titolo) c.titolo = d.titolo }),
@@ -729,10 +729,10 @@ async function caricaBounce(file, { pid = null, artistaDefault = '', progresso, 
   const info = scheda || leggiNomeFile(file.name, noti)
   const artista = info.artista || (pid ? '' : artistaDefault)
   let p = pid ? trova('progetti', pid)
-    : l.progetti.find(x => chiaveNome(x.titolo) === chiaveNome(artista || 'Da smistare') || (artista && chiaveNome(x.artista) === chiaveNome(artista)))
+    : l.progetti.find(x => chiaveNome(x.titolo) === chiaveNome(artista || tr('Da smistare')) || (artista && chiaveNome(x.artista) === chiaveNome(artista)))
   let progettoNuovo = false
   if (!p) {
-    const id = nuovoId(), ora = adesso(), titolo = artista || 'Da smistare', sfondo = 1 + Math.floor(Math.random() * 10)
+    const id = nuovoId(), ora = adesso(), titolo = artista || tr('Da smistare'), sfondo = 1 + Math.floor(Math.random() * 10)
     Archivio.cambia(lb => lb.progetti.push({ id, titolo, artista, nota: '', cover: null, sfondo, fissato: 0, cartella_id: null, creato: ora, modificato: ora }))
     p = trova('progetti', id)
     progettoNuovo = true
