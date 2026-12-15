@@ -408,6 +408,8 @@ async function mostra() {
   $('#principale').scrollTop = 0
 }
 window.addEventListener('hashchange', mostra)
+// lingua cambiata sul posto (lingua.js): si ridisegna la pagina per date e numeri nella lingua nuova
+window.addEventListener('lingua', () => { if (S.lib) ridisegna() })
 
 function benvenuto(msg = '') {
   document.body.classList.add('fuori')

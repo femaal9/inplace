@@ -16,7 +16,7 @@ const Lingua = (() => {
     else if (/^#\/ascolta\//.test(location.hash)) lingua = /^it\b/i.test(navigator.language || '') ? 'it' : 'en'
     else lingua = 'en'
   }
-  const en = lingua === 'en'
+  let en = lingua === 'en'  // può cambiare senza ricaricare la pagina (15/12 notte)
   document.documentElement.lang = lingua
 
   const pl = (n, uno, tanti) => +n === 1 ? `1 ${uno}` : `${n} ${tanti}`
@@ -298,12 +298,15 @@ const Lingua = (() => {
   // mai tradotti: i commenti, i testi scritti, il codice
   const SALTA = 'script, style, textarea, .h-testo, .commento p, .co-riga p, [data-no-lingua]'
   const ATTR = ['title', 'placeholder', 'aria-label']
+  // il testo italiano di ogni scritta tradotta, per tornare all'italiano senza ricaricare
+  const originali = new WeakMap(), attrOriginali = new WeakMap()
+  const metti = (x, t) => { if (t !== x.data) { originali.set(x, x.data); x.data = t } }
   function nodo(n) {
+    if (!en) return
     if (n.nodeType === 3) {
       const p = n.parentElement
       if (!p || p.closest(SALTA)) return
-      const t = traduci(n.data)
-      if (t !== n.data) n.data = t
+      metti(n, traduci(n.data))
     } else if (n.nodeType === 1) {
       if (n.closest(SALTA)) { if (n.matches('textarea')) attributi(n); return }
       attributi(n)
@@ -312,38 +315,55 @@ const Lingua = (() => {
         acceptNode: x => x.nodeType === 1 && x.matches(SALTA) ? (x.matches('textarea') && attributi(x), NodeFilter.FILTER_REJECT) : NodeFilter.FILTER_ACCEPT })
       let x
       while ((x = w.nextNode())) {
-        if (x.nodeType === 3) { const t = traduci(x.data); if (t !== x.data) x.data = t }
+        if (x.nodeType === 3) metti(x, traduci(x.data))
         else attributi(x)
       }
     }
   }
   function attributi(el) {
-    for (const a of ATTR) { const v = el.getAttribute(a); if (v) { const t = traduci(v); if (t !== v) el.setAttribute(a, t) } }
+    if (!en) return
+    for (const a of ATTR) { const v = el.getAttribute(a); if (v) { const t = traduci(v); if (t !== v) { const o = attrOriginali.get(el) || {}; o[a] = v; attrOriginali.set(el, o); el.setAttribute(a, t) } } }
     // strumenti proposti nei credits: si scrivono nella lingua di chi li sceglie
     if (el.tagName === 'OPTION' && el.parentElement?.id === 'sc-strumenti') { const v = el.value, t = traduci(v); if (t !== v) el.value = t }
   }
-  if (en) {
-    const parti = () => {
-      nodo(document.documentElement)
-      new MutationObserver(ms => {
+  let osserva = null
+  function parti() {
+    nodo(document.documentElement)
+    if (osserva) return
+    osserva = new MutationObserver(ms => {
+        if (!en) return
         for (const m of ms) {
           if (m.type === 'childList') m.addedNodes.forEach(nodo)
           else if (m.type === 'characterData') nodo(m.target)
           else if (m.type === 'attributes') attributi(m.target)
         }
-      }).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTR })
-    }
-    parti()
-    const conferma = window.confirm.bind(window)
-    window.confirm = m => conferma(traduci(String(m)))
+      })
+    osserva.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTR })
   }
+  // di nuovo in italiano: si rimettono i testi originali
+  function torna() {
+    const w = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT)
+    for (let x; (x = w.nextNode());) {
+      if (x.nodeType === 3) { if (originali.has(x)) { const o = originali.get(x); originali.delete(x); x.data = o } }
+      else { const o = attrOriginali.get(x); if (o) { attrOriginali.delete(x); for (const a in o) x.setAttribute(a, o[a]) } }
+    }
+  }
+  if (en) parti()
+  const conferma = window.confirm.bind(window)
+  window.confirm = m => conferma(traduci(String(m)))
 
   // --- scelta della lingua: bottoni con data-lingua (prima schermata, Impostazioni, I tuoi ascolti, pagina di un link) ---
   function imposta(l) {
     if (l === lingua) return
     scrivi(CHIAVE, l)
-    // si ricarica restando sulla pagina dov'eri (?riprendi: niente ritorno alla Home, 15/12)
-    const u = new URL(location.href); u.searchParams.set('riprendi', '1'); location.replace(u.href)
+    // cambia sul posto, senza ricaricare (15/12 notte, Matteo: "leggeri glitch" col ricaricamento): i testi si sostituiscono,
+    // l'app ridisegna la pagina (date, numeri) e i tasti della scelta passano all'altra lingua
+    lingua = l; en = l === 'en'
+    document.documentElement.lang = l
+    if (en) parti(); else torna()
+    document.querySelectorAll('[data-lingua]').forEach(b => b.classList.toggle('on', b.dataset.lingua === l))
+    nativa()
+    window.dispatchEvent(new Event('lingua'))
   }
   document.addEventListener('click', e => {
     const b = e.target.closest?.('[data-lingua]')
@@ -352,9 +372,10 @@ const Lingua = (() => {
     imposta(b.dataset.lingua)
   }, true)
   // la parte nativa dell'app iOS (schermata senza rete, finestre di conferma) usa la stessa lingua
-  try { window.webkit?.messageHandlers?.inplace?.postMessage({ tipo: 'lingua', lingua }) } catch {}
+  const nativa = () => { try { window.webkit?.messageHandlers?.inplace?.postMessage({ tipo: 'lingua', lingua }) } catch {} }
+  nativa()
 
   const scelta = () => `<div class="imp-scelta" data-no-lingua><button data-lingua="en" class="${en ? 'on' : ''}">English</button><button data-lingua="it" class="${en ? '' : 'on'}">Italiano</button></div>`
-  return { lingua, en, t: traduci, locale: en ? 'en-US' : 'it-IT', scelta }
+  return { get lingua() { return lingua }, get en() { return en }, t: traduci, get locale() { return en ? 'en-US' : 'it-IT' }, scelta }
 })()
 const tr = Lingua.t
