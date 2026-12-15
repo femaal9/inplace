@@ -498,33 +498,6 @@ function tracklist(brani, { multi = false, ordinabile = false } = {}) {
     <div class="tl-testa"><span>#</span><span>Titolo</span>${multi ? '<span class="prog">Progetto</span>' : ''}<span class="ver">Versione</span><span class="nasc">BPM</span><span class="nasc">Tonalità</span><span class="nasc2">Aggiunto</span><span></span><span class="dx">${IC.orologio}</span><span></span></div>
     ${brani.map((b, i) => rigaBrano(b, i, multi, ordinabile)).join('')}</div>`
 }
-// rinominare un brano direttamente nella lista: il titolo diventa un campo (Invio salva, Esc annulla)
-function rinominaInRiga(bid) {
-  const r = $(`.tr[data-b="${bid}"]`), b = S.perBrano.get(bid)
-  if (!r || !b || $('input.rinomina', r)) return
-  const dove = $('.riga-titolo', r)
-  dove.innerHTML = `<input class="campo rinomina" value="${esc(b.titolo)}" spellcheck="false" title="Titolo (gli autori tra parentesi in fondo)">`
-  const campo = $('input', dove)
-  let fatto = false
-  const chiudi = async salva => {
-    if (fatto) return
-    fatto = true
-    const nuovo = campo.value.trim()
-    campo.blur()
-    if (salva && nuovo && nuovo !== b.titolo) {
-      try { await api('PATCH', `/api/brani/${bid}`, { titolo: nuovo }); avviso('Titolo cambiato') } catch (e) { sbaglio(e) }
-    }
-    ricarica()
-  }
-  campo.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); chiudi(true) }
-    if (e.key === 'Escape') { e.stopPropagation(); chiudi(false) }
-  })
-  campo.addEventListener('blur', () => chiudi(true))
-  campo.focus()
-  campo.select()
-}
-
 // autori di un brano dal menu ⋯ (25/10, Matteo): stanno tra parentesi in fondo al titolo, come sempre,
 // così finiscono da soli nella sezione Autori. Si scrivono separati da virgola; sotto, quelli che ci sono già
 function autoriBrano(bid) {
@@ -592,7 +565,7 @@ function rigaBrano(b, i, multi, ordinabile) {
   const off = !S.ospite && b.audio && Off.ha(b.versione_id), inArrivo = !off && !S.ospite && Off.scarica_.has(b.versione_id)
   return `<div class="tr ${b.audio ? '' : 'muto'} ${suonabile(b) ? '' : 'spento'} ${ora ? 'ora' : ''} ${S.scelta === b.id ? 'scelta' : ''}" data-b="${b.id}" ${ordinabile ? 'draggable="true"' : ''}>
     <span class="n">${suona ? '<span class="eq"><i></i><i></i><i></i></span>' : `<i>${i + 1}</i>`}${suonabile(b) ? `<button data-az="suona" title="Riproduci">${suona ? IC.pausa : IC.play}</button>` : ''}</span>
-    <span class="tit">${multi ? coverHtml(p, 'mini') : ''}<span class="tt"><span class="riga-titolo"><b>${esc(x.nome)}</b>${ora ? `<span class="eq eq-tit ${suona ? '' : 'ferma'}"><i></i><i></i><i></i></span>` : ''}${S.ospite ? '' : `<button class="matita" data-az="rinomina" title="Rinomina">${IC.matita}</button>`}</span><small>${x.tag ? `<em class="tag">${esc(x.tag)}</em>` : ''}${b.audio ? '' : '<em class="senza">SENZA AUDIO</em>'}${off ? `<span class="off-ic" title="Disponibile offline">${IC.offline}</span>` : inArrivo ? `<span class="off-ic arriva" title="Scarico per l’offline">${IC.offline}</span>` : ''}${esc(sotto)}${S.ospite && bpmKey(b) ? `<span class="bk"> · ${esc(bpmKey(b))}</span>` : ''}</small></span></span>
+    <span class="tit">${multi ? coverHtml(p, 'mini') : ''}<span class="tt"><span class="riga-titolo"><b>${esc(x.nome)}</b>${ora ? `<span class="eq eq-tit ${suona ? '' : 'ferma'}"><i></i><i></i><i></i></span>` : ''}${S.ospite ? '' : `<button class="matita" data-az="rinomina" title="Modifica titolo, artista, autori...">${IC.matita}</button>`}</span><small>${x.tag ? `<em class="tag">${esc(x.tag)}</em>` : ''}${b.audio ? '' : '<em class="senza">SENZA AUDIO</em>'}${off ? `<span class="off-ic" title="Disponibile offline">${IC.offline}</span>` : inArrivo ? `<span class="off-ic arriva" title="Scarico per l’offline">${IC.offline}</span>` : ''}${esc(sotto)}${S.ospite && bpmKey(b) ? `<span class="bk"> · ${esc(bpmKey(b))}</span>` : ''}</small></span></span>
     ${multi ? `<a class="prog" href="#/progetto/${p.id}">${esc(p.titolo)}</a>` : ''}
     <span class="ver">${S.ospite ? (b.stato ? `<em class="stato" data-s="${esc(b.stato)}">${esc(b.stato.toUpperCase())}</em> ` : '') + esc(b.etichetta || '') /* condivisi: stato e poi versione, a destra (12/12) */ : `<input class="campo ver-num" data-etichetta-v="${b.versione_id}" value="${esc(b.etichetta || '')}" spellcheck="false" title="Numero di versione: scrivi 4 o V4"><span class="ver-et">${esc(b.etichetta || '')}</span>${sceltaStato(b.versione_id, b.stato)}`}</span>
     <span class="nasc ${b.bpm ? '' : 'auto'}">${bpmDi(b) ? Math.round(bpmDi(b)) : ''}</span>
@@ -601,7 +574,7 @@ function rigaBrano(b, i, multi, ordinabile) {
     <button class="cuore ${b.preferito ? 'on' : ''}" data-az="cuore" title="${b.preferito ? 'Togli dai Preferiti' : 'Aggiungi ai Preferiti'}">${b.preferito ? IC.cuorePieno : IC.cuore}</button>
     <span class="dx">${b.ncom ? `<span class="ncom" title="${b.ncom} commenti">${IC.commento}${b.ncom}</span>` : ''}${b.durata ? tempo(b.durata) : ''}</span>
     ${S.ospite ? (p && p.scaricabile && b.url ? `<button class="altro giu" data-az="scarica-o" title="Scarica">${IC.scarica}</button>` : '')
-      : `<button class="altro" data-az="apri" title="Versioni, note e commenti">${IC.altro}</button>`}
+      : `<button class="altro" data-az="apri" title="Versioni, testo e commenti">${IC.altro}</button>`}
   </div>`
 }
 
@@ -973,8 +946,8 @@ function pannello() {
           ${b.versioni.length > 1 ? `<button class="ic" data-az="elimina-versione" title="Elimina versione">${IC.cestino}</button>` : '<span></span>'}
         </div>`).join('')}</div>
     </div>
-    <div class="carta"><h3>Note e testo</h3>
-      <textarea class="campo" data-brano="nota" rows="6" placeholder="Testo, appunti, cose da sistemare...">${esc(b.nota)}</textarea>
+    <div class="carta"><h3>Testo</h3>
+      <textarea class="campo" data-brano="nota" rows="8" placeholder="Il testo del brano">${esc(b.nota)}</textarea>
     </div>
     <div class="carta"><h3>Commenti · ${esc(v.etichetta)}</h3>
       <div class="commenti">${v.commenti.length ? v.commenti.map(m => `
@@ -1473,7 +1446,7 @@ function disegnaSchermo() {
       <button class="ic ${S.loop ? 'on' : ''}" data-sc="loop" title="Ripeti">${IC.loop}</button>
     </div>
     ${S.ospite ? (S.ospite.commenti ? `<button class="sc-dettagli" data-sc="commenta"><b>${IC.commento} Commenta</b>
-      <span>${commentiQui().length ? nCommenti(commentiQui().length) + ' · ' : ''}Resta segnato il punto in cui sei</span></button>` : '') : `<button class="sc-dettagli" data-sc="dettagli"><b>Versioni, note e commenti</b>
+      <span>${commentiQui().length ? nCommenti(commentiQui().length) + ' · ' : ''}Resta segnato il punto in cui sei</span></button>` : '') : `<button class="sc-dettagli" data-sc="dettagli"><b>Versioni, testo e commenti</b>
       <span>${esc([c.etichetta, ((b && b.versione_id === c.vid ? b.stato : c.stato) || '').toUpperCase(), b && b.nver > 1 ? b.nver + ' versioni' : ''].filter(Boolean).join(' · ') || 'Apri il brano')}</span></button>`}`
   tempiSchermo()
 }
@@ -1888,9 +1861,8 @@ function menuBrano(x, y, bid) {
   const b = S.perBrano.get(bid)
   menu(x, y, [
     ...(b.audio ? (S.coda[S.i]?.bid === bid ? [] : [{ testo: 'Riproduci', az: 'm-suona' }]) : [{ testo: 'Carica l’audio', az: 'm-collega' }]),
-    { testo: 'Rinomina', az: 'm-rinomina' },
-    { testo: 'Autori...', az: 'm-autori' },
-    { testo: 'Versioni, note e commenti', az: 'm-apri' },
+    { testo: 'Modifica...', az: 'm-rinomina' },
+    { testo: 'Versioni, testo e commenti', az: 'm-apri' },
     { testo: b.preferito ? 'Togli dai Preferiti' : 'Aggiungi ai Preferiti', az: 'm-cuore' },
     { testo: 'Nuova versione...', az: 'm-versione' },
     ...(rotta().vista !== 'progetto' ? [{ testo: 'Vai al progetto', az: 'm-progetto' }] : []),
@@ -2008,48 +1980,82 @@ function precompila(f, pid, cartella) {
   return { titolo, artista, autori, produttore: '', versione: r.versione || '', stato: r.stato || '' }
 }
 const versioneScritta = v => { const m = String(v || '').trim().match(/^v?\s*(\d{1,3})$/i); return m ? 'V' + +m[1] : String(v || '').trim().slice(0, 20) }
-function schedaCaricamento(files, pid, cartella) {
+// i campi della scheda (caricamento e matita, 15/12): uguali nei due casi
+function campiScheda(d, i, legenda, segnapostoVer = 'V1') {
+  return `<fieldset class="sc-file" data-i="${i}">
+    ${legenda ? `<legend>${esc(legenda)}</legend>` : ''}
+    <label class="sc-largo">Titolo<input name="titolo" value="${esc(d.titolo)}" required spellcheck="false"></label>
+    <label>Artista<input name="artista" value="${esc(d.artista)}" list="sc-artisti" spellcheck="false"></label>
+    <label>Autori<input name="autori" value="${esc(d.autori)}" list="sc-autori" placeholder="Rossi, Bianchi" spellcheck="false"></label>
+    <label>Produttore<input name="produttore" value="${esc(d.produttore)}" list="sc-produttori" spellcheck="false"></label>
+    <div class="sc-coppia">
+      <label>Versione<input name="versione" value="${esc(d.versione)}" placeholder="${segnapostoVer}" spellcheck="false"></label>
+      <label>Stato<select name="stato"><option value="">—</option>${STATI_SCHEDA.map(s => `<option value="${s}" ${d.stato === s ? 'selected' : ''}>${s.toUpperCase()}</option>`).join('')}</select></label>
+    </div></fieldset>`
+}
+function elenchiScheda() {
+  const lib = Archivio.lib
+  const elenco = (xs, id) => `<datalist id="${id}">${[...new Set(xs.filter(Boolean).map(x => x.trim()))].sort((a, b) => a.localeCompare(b, 'it')).map(x => `<option value="${esc(x)}">`).join('')}</datalist>`
+  return elenco([...lib.progetti.map(x => x.artista || x.titolo), ...lib.brani.map(b => b.artista)], 'sc-artisti')
+    + elenco(S.autori.map(a => a.nome), 'sc-autori') + elenco(lib.brani.map(b => b.produttore), 'sc-produttori')
+}
+// valori scritti: il titolo riprende gli autori tra parentesi in fondo, come sempre
+function valoriScheda(fs) {
+  const v = n => fs.querySelector(`[name="${n}"]`).value.trim()
+  const visti = new Set(), autori = v('autori').split(/\s*,\s*/).filter(a => a && !visti.has(norm(a)) && visti.add(norm(a))).sort(perNome).join(', ')
+  return { titolo: v('titolo') + (autori ? ` (${autori})` : ''), artista: v('artista'), produttore: v('produttore'),
+    versione: v('versione') ? versioneScritta(v('versione')) : null, stato: v('stato') || null }
+}
+// apre la scheda; alla conferma risolve con l'elenco dei fieldset, se no con null
+function apriScheda(titolo, intro, corpo, bottone) {
   return new Promise(ok => {
-    const lib = Archivio.lib
-    const elenco = (xs, id) => `<datalist id="${id}">${[...new Set(xs.filter(Boolean).map(x => x.trim()))].sort((a, b) => a.localeCompare(b, 'it')).map(x => `<option value="${esc(x)}">`).join('')}</datalist>`
-    const dati = files.map(f => precompila(f, pid, cartella))
     const fondo = document.createElement('div')
     fondo.className = 'modale-fondo'
     fondo.innerHTML = `<form class="modale scheda-carica" autocomplete="off">
-      <h3>${files.length === 1 ? 'Nuovo brano' : `${files.length} brani nuovi`}</h3>
-      <p>Ho compilato solo quello che il nome del file dice di sicuro: il resto scrivilo tu, se ti serve.</p>
-      ${files.map((f, i) => { const d = dati[i]; return `<fieldset class="sc-file" data-i="${i}">
-        <legend>${esc(f.name)}</legend>
-        <label class="sc-largo">Titolo<input name="titolo" value="${esc(d.titolo)}" required spellcheck="false"></label>
-        <label>Artista<input name="artista" value="${esc(d.artista)}" list="sc-artisti" spellcheck="false"></label>
-        <label>Autori<input name="autori" value="${esc(d.autori)}" list="sc-autori" placeholder="Rossi, Bianchi" spellcheck="false"></label>
-        <label>Produttore<input name="produttore" value="${esc(d.produttore)}" list="sc-produttori" spellcheck="false"></label>
-        <div class="sc-coppia">
-          <label>Versione<input name="versione" value="${esc(d.versione)}" placeholder="${pid || files.length > 1 ? 'auto' : 'V1'}" spellcheck="false"></label>
-          <label>Stato<select name="stato"><option value="">—</option>${STATI_SCHEDA.map(s => `<option value="${s}" ${d.stato === s ? 'selected' : ''}>${s.toUpperCase()}</option>`).join('')}</select></label>
-        </div></fieldset>` }).join('')}
-      ${elenco([...lib.progetti.map(x => x.artista || x.titolo), ...lib.brani.map(b => b.artista)], 'sc-artisti')}
-      ${elenco(S.autori.map(a => a.nome), 'sc-autori')}
-      ${elenco(lib.brani.map(b => b.produttore), 'sc-produttori')}
-      <div class="fondo-modale"><button type="button" class="btn" data-annulla>Annulla</button><button class="btn pieno">${files.length === 1 ? 'Carica' : `Carica ${files.length} brani`}</button></div></form>`
+      <h3>${titolo}</h3>${intro ? `<p>${intro}</p>` : ''}
+      ${corpo}${elenchiScheda()}
+      <div class="fondo-modale"><button type="button" class="btn" data-annulla>Annulla</button><button class="btn pieno">${bottone}</button></div></form>`
     document.body.append(fondo)
     const form = $('form', fondo)
     const fine = v => { fondo.remove(); ok(v) }
-    form.addEventListener('submit', e => {
-      e.preventDefault()
-      const m = new Map()
-      for (const fs of $$('.sc-file', form)) {
-        const f = files[+fs.dataset.i], v = n => fs.querySelector(`[name="${n}"]`).value.trim()
-        const autori = v('autori').split(/\s*,\s*/).filter(Boolean).join(', ')
-        m.set(f, { titolo: v('titolo') + (autori ? ` (${autori})` : ''), artista: v('artista'), produttore: v('produttore'),
-          versione: v('versione') ? versioneScritta(v('versione')) : null, stato: v('stato') || null })
-      }
-      fine(m)
-    })
+    form.addEventListener('submit', e => { e.preventDefault(); fine($$('.sc-file', form)) })
     fondo.addEventListener('click', e => { if (e.target.closest('[data-annulla]') || e.target === fondo) fine(null) })
     fondo.addEventListener('keydown', e => { if (e.key === 'Escape') fine(null) })
     setTimeout(() => { const t = $('input[name="titolo"]', form); t.focus(); t.select() }, 50)
   })
+}
+async function schedaCaricamento(files, pid, cartella) {
+  const fs = await apriScheda(files.length === 1 ? 'Nuovo brano' : `${files.length} brani nuovi`,
+    'Ho compilato solo quello che il nome del file dice di sicuro: il resto scrivilo tu, se ti serve.',
+    files.map((f, i) => campiScheda(precompila(f, pid, cartella), i, f.name, pid || files.length > 1 ? 'auto' : 'V1')).join(''),
+    files.length === 1 ? 'Carica' : `Carica ${files.length} brani`)
+  return fs && new Map(fs.map(x => [files[+x.dataset.i], valoriScheda(x)]))
+}
+// la matita (15/12, Matteo): la stessa scheda, con quello che il brano ha già; versione e stato sono della versione attiva
+async function modificaBrano(bid) {
+  const b = S.perBrano.get(bid), x = S.info.get(bid)
+  if (!b || !x) return
+  const m = b.titolo.match(/\s*\(([^()]*)\)\s*$/)
+  const base = m && !ETICHETTA.test(m[1].trim()) ? b.titolo.slice(0, m.index).trim() : b.titolo.trim()
+  const d = { titolo: base, artista: b.artista || x.interprete || '', autori: x.autori.join(', '), produttore: b.produttore || '',
+    versione: b.etichetta || '', stato: b.stato || '' }
+  const fs = await apriScheda('Modifica brano', '', campiScheda(d, 0, ''), 'Salva')
+  if (!fs) return
+  const n = valoriScheda(fs[0])
+  if (!n.titolo.trim()) return
+  try {
+    const db = {}
+    if (n.titolo !== b.titolo) db.titolo = n.titolo
+    if (n.artista !== (b.artista || '')) db.artista = n.artista
+    if (n.produttore !== (b.produttore || '')) db.produttore = n.produttore
+    if (Object.keys(db).length) await api('PATCH', `/api/brani/${bid}`, db)
+    const dv = {}
+    if (b.versione_id && n.versione && n.versione !== b.etichetta) dv.etichetta = n.versione
+    if (b.versione_id && (n.stato || null) !== (b.stato || null)) dv.stato = n.stato
+    if (Object.keys(dv).length) await api('PATCH', `/api/versioni/${b.versione_id}`, dv)
+    if (Object.keys(db).length || Object.keys(dv).length) avviso('Brano aggiornato')
+  } catch (e) { sbaglio(e) }
+  ricarica()
 }
 
 function scegliDestinazione(files) {
@@ -2714,9 +2720,9 @@ document.addEventListener('click', async e => {
       // dal tasto destro su un brano
       case 'm-suona': return suonaBrano(mb.id)
       case 'm-apri': return apriBrano(mb.id, true)
-      case 'm-rinomina': return rinominaInRiga(mb.id)
+      case 'm-rinomina': return modificaBrano(mb.id)
       case 'm-autori': return autoriBrano(mb.id)
-      case 'rinomina': return rinominaInRiga(bRiga.id)
+      case 'rinomina': return modificaBrano(bRiga.id)
       case 'm-cuore': return cuore(mb.id)
       case 'm-versione': return scegliAudio(false, f => caricaVersione(mb.id, f[0]))
       case 'm-collega': return scegliAudio(false, f => caricaVersione(mb.id, f[0], mb.versione_id))
