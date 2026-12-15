@@ -3111,18 +3111,22 @@ const Adattivo = {
     } catch {} finally { this.inCorso.delete(k) }
   },
   // da dove viene il colore che si aspetta: la pagina di un progetto (vale finché ci resti) o il brano partito (finché suona quello)
+  // e solo sulla pagina dove è successo: se intanto sei tornato alla lista o altrove, il colore resta quello che vedi
+  // (QA 15/12, Matteo: EOS marrone, CIL giallo, tornando ai Progetti i play ancora marroni e poi gialli)
   ancoraQui() {
     const { vista, arg } = rotta(), c = S.coda[S.i]
-    return this.da === 'pagina' ? vista === 'progetto' && +arg === this.pid : !!c && c.pid === this.pid && !(vista === 'progetto' && +arg !== this.pid)
+    if (location.hash !== this.dove) return false
+    return this.da === 'pagina' ? vista === 'progetto' && +arg === this.pid : !!c && c.pid === this.pid
   },
   aggiorna(p, da = 'pagina') {
     if (Imp.get('colore', 'bianco') !== 'adattivo') return
-    this.pid = p ? p.id : null; this.da = da
+    if (da === 'tenuto') return  // solo ricordato (ritorno, ridisegno): non cambia niente, né subito né quando arriva
+    this.pid = p ? p.id : null; this.da = da; this.dove = location.hash
     this.chiave = p && p.cover ? `${p.cover}|${p.modificato}` : ''
     const c = this.di(p)
     // il colore cambia solo quando apri un progetto o parte un brano: se è solo "ricordato" (sei tornato indietro, ridisegno
     // della pagina) resta quello che vedi, anche se intanto è arrivato quello giusto (QA 15/12)
-    if (c && da !== 'tenuto') this.metti(c)
+    if (c) this.metti(c)
   },
   // in sottofondo, uno alla volta: i colori di tutti i progetti con la copertina, per averli pronti
   async preparaTutti() {
@@ -3137,15 +3141,18 @@ const Adattivo = {
 }
 // quale progetto dà il colore (15/12, Matteo: "il colore resta finché non si apre un altro progetto"): l'ultimo progetto
 // aperto o l'ultimo da cui è partito un brano; resta anche tornando in Home e riaprendo l'app. All'inizio bianco
-let adattivoSuona = null
+let adattivoSuona = null, adattivoPagina = null
 function adattivoQui() {
   if (Imp.get('colore', 'bianco') !== 'adattivo' || S.ospite || !S.perId) return
   const { vista, arg } = rotta(), c = S.coda[S.i]
-  let pid = +memo.get('inplace-adattivo') || null
-  if (c && c.pid !== adattivoSuona) { adattivoSuona = c.pid; pid = c.pid }  // è partito un brano di un altro progetto
-  let da = 'tenuto'
-  if (c && c.pid === pid) da = 'suona'
-  if (vista === 'progetto') { pid = +arg; da = 'pagina' }
+  let pid = +memo.get('inplace-adattivo') || null, da = 'tenuto'
+  // il colore cambia solo in due momenti: parte un brano di un altro progetto, o apri la pagina di un progetto.
+  // Tutto il resto (tornare indietro, ridisegni della pagina) tiene il colore che c'è (QA 15/12)
+  if (c && c.pid !== adattivoSuona) { adattivoSuona = c.pid; pid = c.pid; da = 'suona' }
+  const pagina = vista === 'progetto' ? location.hash : null
+  if (pagina && pagina !== adattivoPagina) { pid = +arg; da = 'pagina' }
+  else if (vista === 'progetto') pid = +arg
+  adattivoPagina = pagina
   if (pid !== (+memo.get('inplace-adattivo') || null)) memo.set('inplace-adattivo', pid ? String(pid) : null)
   Adattivo.aggiorna(pid ? S.perId.get(pid) || null : null, da)
 }
