@@ -804,7 +804,8 @@ function impronta(s) {
 // le righe della scheda: [titolo, link, durata, tonalità, bpm, stato, artista, picchi, etichetta, id versione]
 // artista: per la scheda di un autore (15/12) è l'artista del progetto, così l'autore sa per chi è ogni brano
 async function vociScheda(brani, artista = b => b.artista || '') {
-  const voci = []
+  const voci = [], ultima = new Map()
+  for (const v of L().versioni) ultima.set(v.brano_id, Math.max(ultima.get(v.brano_id) || 0, v.creato || 0))
   for (const b of brani) {
     const v = L().versioni.find(x => x.id === b.versione_attiva)
     if (!v || !v.path) continue
@@ -818,7 +819,7 @@ async function vociScheda(brani, artista = b => b.artista || '') {
       const da = Math.floor(i * v.picchi.length / 100), a = Math.max(da + 1, Math.floor((i + 1) * v.picchi.length / 100))
       return Math.round(Math.max(...v.picchi.slice(da, a)) * 9)
     }).join('') : ''
-    voci.push([b.titolo, vv.link, Math.round(v.durata || 0), v.tonalita || v.tonalita_auto || '', Math.round(v.bpm || v.bpm_auto || 0), v.stato || '', artista(b), pc, v.etichetta || '', v.id])  // id della versione (10°): i commenti di chi ascolta si agganciano lì (20/11). etichetta (V1, V2...): 19/11, prima chi ascoltava non la vedeva
+    voci.push([b.titolo, vv.link, Math.round(v.durata || 0), v.tonalita || v.tonalita_auto || '', Math.round(v.bpm || v.bpm_auto || 0), v.stato || '', artista(b), pc, v.etichetta || '', v.id, Math.round(ultima.get(b.id) || b.creato || 0)])  // 11°: ultima versione caricata, per "Più recenti" di chi ascolta (15/12). id della versione (10°): i commenti di chi ascolta si agganciano lì (20/11). etichetta (V1, V2...): 19/11, prima chi ascoltava non la vedeva
   }
   return voci
 }

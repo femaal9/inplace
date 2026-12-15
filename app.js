@@ -241,9 +241,12 @@ const braniDi = pid => S.lib.brani.filter(b => b.progetto_id === pid)
   .sort(confrontoBrani(modoOrdine(S.perId.get(pid)), b => b.aggiornato || b.creato || 0, alfabetico))
 // "Ordina per" dei brani (15/12, Matteo): nei progetti si salva col progetto; nella pagina di un autore vale per il dispositivo
 const ORDINI_BRANI = { personale: 'Personalizzato', alfabetico: 'Alfabetico', recenti: 'Più recenti', vecchi: 'Più vecchi', ascoltati: 'Più ascoltati' }
+// chi ascolta: niente "Più ascoltati" (sono numeri del produttore); "Più recenti/vecchi" solo se la scheda ha le date (schede nuove)
+const ORDINI_OSPITE = brani => ({ personale: 'Ordine di chi l’ha condiviso', alfabetico: 'Alfabetico',
+  ...(brani.some(b => b.aggiornato) ? { recenti: 'Più recenti', vecchi: 'Più vecchi' } : {}) })
 const modoAutori = () => { const m = memo.get('inplace-ordine-autori'); return m === 'aggiornati' ? 'recenti' : ORDINI_BRANI[m] ? m : 'alfabetico' }
 const ordinaAutore = brani => brani.slice().sort(confrontoBrani(modoAutori(), b => b.aggiornato || b.creato || 0, alfabetico))
-const tastoOrdine = (modo, az) => (modo = modo === 'aggiornati' ? 'recenti' : modo, `<button class="lib-ordine ordine-brani" data-az="${az}" title="Ordina i brani per">${esc(ORDINI_BRANI[modo])}${IC.ordine}</button>`)
+const tastoOrdine = (modo, az, nomi = ORDINI_BRANI) => (modo = modo === 'aggiornati' ? 'recenti' : modo, `<button class="lib-ordine ordine-brani" data-az="${az}" title="Ordina i brani per">${esc(nomi[modo] || nomi.alfabetico)}${IC.ordine}</button>`)
 const preferiti = () => S.lib.brani.filter(b => b.preferito).sort((a, b) => (b.preferito_il || 0) - (a.preferito_il || 0))
 // ordine della libreria (25/10, Matteo): ultimi ascoltati, alfabetico o personalizzato. I fissati restano sempre in cima
 const ORDINI = { ascoltati: 'Ultimi ascoltati', alfabetico: 'Alfabetico', personale: 'Personalizzato' }
@@ -259,7 +262,7 @@ const progettiOrdinati = () => S.lib.progetti.slice().sort((a, b) => (b.fissato 
 function braniContesto(ctx) {
   const [tipo, arg] = ctx.split(/:(.*)/)
   if (tipo === 'progetto') return braniDi(+arg)
-  if (tipo === 'autore') return (S.perAutore.get(arg) || { brani: [] }).brani
+  if (tipo === 'autore') return ordinaAutore((S.perAutore.get(arg) || { brani: [] }).brani)  // nell'ordine scelto (15/12)
   if (tipo === 'preferiti') return preferiti()
   if (tipo === 'recenti') return braniRecenti()
   if (tipo === 'top') return braniTop()
@@ -329,7 +332,7 @@ async function mostra() {
         try { scheda = await leggiScheda(d.m) }
         catch { S.ospite = null; return benvenuto('Questo link d’ascolto non è più attivo: chiedi un link nuovo a chi te l’ha mandato.') }
       }
-      S.ospite = { chiave: arg, scheda: d.m || null, lib: libOspite(scheda), k: null, commenti: null }
+      S.ospite = { chiave: arg, scheda: d.m || null, lib: libOspite(scheda, d.m || arg), k: null, commenti: null }
       S.lib = null; S.coda = []; S.i = -1; S.pann = null
       commentiOspite()
       if (Dbx.collegato() || Ascolto.attivo()) setTimeout(() => aggiungiCondiviso('auto'), 0)  // dopo il primo disegno della pagina
@@ -403,20 +406,24 @@ const soloDropbox = u => typeof u === 'string' && u.length < 2000 && /^https:\/\
 const testo = (v, max = 300) => typeof v === 'string' ? v.slice(0, max) : (typeof v === 'number' ? String(v) : '')
 const numero = v => { const n = +v; return Number.isFinite(n) && n >= 0 ? n : null }
 const STATI_OSPITE = ['DEMO', 'PROD', 'REC', 'PREMIX', 'MIX', 'MASTER']
-function libOspite(d) {
+// ordine dei brani per chi ascolta da un link (15/12, Matteo): ognuno sceglie il suo, sul suo dispositivo, senza toccare
+// quello del produttore. Si parte dall'ordine della scheda (quello scelto dal produttore)
+const chiaveOrdineOspite = k => 'inplace-ordine-link:' + String(k || '').slice(-120)
+function libOspite(d, chiaveOrdine = '') {
   if (!d || typeof d !== 'object') d = {}
   const ora = Date.now() / 1000
-  const brani = (Array.isArray(d.b) ? d.b : []).filter(Array.isArray).slice(0, 500).map(([titolo, url, durata, key, bpm, stato, artista, pc, etichetta, vr], i) => {
+  const brani = (Array.isArray(d.b) ? d.b : []).filter(Array.isArray).slice(0, 500).map(([titolo, url, durata, key, bpm, stato, artista, pc, etichetta, vr, ag], i) => {
     const st = typeof stato === 'string' && STATI_OSPITE.includes(stato.toUpperCase()) ? stato : null
     const picchi = typeof pc === 'string' && /^\d{1,400}$/.test(pc) ? [...pc].map(x => +x / 9) : null
     const u = soloDropbox(url)
     return { id: i + 10, progetto_id: 1, titolo: testo(titolo) || 'Senza titolo', artista: testo(artista), ordine: i, creato: ora,
       picchi, preferito: 0, versione_id: i + 1000, etichetta: testo(etichetta, 40), stato: st, bpm: numero(bpm), tonalita: testo(key, 20) || null,
-      durata: numero(durata) || 0, audio: u ? 1 : 0, nver: 1, ncom: 0, url: u, vr: Number.isSafeInteger(vr) && vr >= 0 ? vr : null }
+      durata: numero(durata) || 0, audio: u ? 1 : 0, nver: 1, ncom: 0, url: u, vr: Number.isSafeInteger(vr) && vr >= 0 ? vr : null, aggiornato: numero(ag) || 0 }
   })
   const c = soloDropbox(d.c)
   const p = { id: 1, titolo: testo(d.t) || 'Progetto', artista: testo(d.a), nota: '', cover: c ? 'condivisa' : null, coverUrl: c, sfondo: Math.min(10, Math.max(1, parseInt(d.s) || 1)),
     fissato: 0, cartella_id: null, creato: ora, modificato: ora, n_brani: brani.length, senza_audio: 0, scaricabile: !!d.d, autore: d.k === 'a',
+    ordine_brani: (m => ORDINI_OSPITE(brani)[m] ? m : 'personale')(memo.get(chiaveOrdineOspite(chiaveOrdine))), chiave_ordine: chiaveOrdine,
     durata: brani.reduce((s, b) => s + (b.durata || 0), 0) }
   return { progetti: [p], cartelle: [], brani }
 }
@@ -605,7 +612,7 @@ function disegnaPagina() {
   const scheda = ['cerca', 'progetti', 'libreria', 'progetto', 'autore', 'preferiti', 'cartella'].includes(vista) ? 'libreria' : vista === 'ascolta' ? 'condivisi' : vista
   $$('#schede a').forEach(a => a.classList.toggle('on', a.dataset.scheda === scheda))  // 15/12: Home · Progetti · Condivisi
   // si preparano i primi 10 s dei primi brani della pagina (uno alla volta, dal primo)
-  const primi = S.ospite ? S.lib.brani : vista === 'progetto' ? braniDi(+arg) : vista === 'preferiti' ? preferiti() : vista === '' ? braniRecenti() : []
+  const primi = S.ospite ? braniDi(1) : vista === 'progetto' ? braniDi(+arg) : vista === 'preferiti' ? preferiti() : vista === '' ? braniRecenti() : []
   setTimeout(() => primi.filter(suonabile).slice(0, Avvio.PER_PAGINA).forEach(b => Avvio.prepara(b.versione_id)), 300)
 }
 
@@ -856,7 +863,7 @@ function pagAscolta() {
         <div class="meta">${p.artista ? `<b>${esc(p.artista)}</b> • ` : ''}<span>${nBrani(brani.length)}${p.durata ? ', ' + minuti(p.durata) : ''}</span></div>${statoMio}</div>
     </section>
     <div class="dopo-testa" style="--c:${col}">
-      ${p.scaricabile ? `<div class="azioni"><button class="ic" data-az="scarica-tutti" title="Scarica tutti i brani">${IC.scarica}</button></div>` : ''}  <!-- via il play grande (12/12, Matteo): si tocca il brano -->
+      ${p.scaricabile || brani.length > 1 ? `<div class="azioni">${p.scaricabile ? `<button class="ic" data-az="scarica-tutti" title="Scarica tutti i brani">${IC.scarica}</button>` : ''}${brani.length > 1 ? tastoOrdine(p.ordine_brani, 'ordine-ospite', ORDINI_OSPITE(brani)) : ''}</div>` : ''}  <!-- via il play grande (12/12, Matteo): si tocca il brano -->
       ${tracklist(brani)}
       <p class="nota-ospite">Brani inediti condivisi con In Place. ${p.scaricabile ? 'Puoi scaricarli per te' : 'Sono qui per l’ascolto'}: non girare il link e non diffonderli senza il permesso dell’autore. Chi te li ha mandati vede quante volte vengono ascoltati, in forma anonima. <a href="privacy.html" target="_blank" rel="noopener">Privacy e segnalazioni</a></p>
     </div>`
@@ -1894,7 +1901,7 @@ function menuBrano(x, y, bid) {
     { testo: 'Elimina brano', az: 'm-elimina', pericolo: true },
   ], { bid })
 }
-const OSPITE_PUO = new Set(['suona', 'chiudi-menu', 'entra', 'scarica-o', 'scarica-tutti', 'salva-file', 'aggiungi-condiviso', 'togli-condiviso', 'salva-ascolto', 'solo-ascolto', 'esci-ascolto'])  // aggiungi-condiviso: solo con Dropbox collegato (controllato dentro)
+const OSPITE_PUO = new Set(['suona', 'chiudi-menu', 'entra', 'scarica-o', 'scarica-tutti', 'salva-file', 'aggiungi-condiviso', 'togli-condiviso', 'salva-ascolto', 'solo-ascolto', 'esci-ascolto', 'ordine-ospite', 'ordina-ospite'])  // aggiungi-condiviso: solo con Dropbox collegato (controllato dentro)
 document.addEventListener('contextmenu', e => {
   if (S.ospite) return e.preventDefault()  // niente "Salva audio con nome" dal tasto destro
   const r = e.target.closest('.tr')
@@ -2486,6 +2493,17 @@ document.addEventListener('click', async e => {
           .map(([k, testo]) => ({ testo, az: prog ? 'ordina-brani' : 'ordina-autore', arg: k, on: ora === k }))], prog ? { pid } : {})
       }
       case 'ordina-autore': memo.set('inplace-ordine-autori', arg); return ridisegna()
+      case 'ordine-ospite': {
+        e.preventDefault()
+        const r = t.getBoundingClientRect(), p = S.lib.progetti[0]
+        return menu(r.left, r.bottom + 6, [{ titoletto: 'Ordina per' }, ...Object.entries(ORDINI_OSPITE(S.lib.brani)).map(([k, testo]) => ({ testo, az: 'ordina-ospite', arg: k, on: p.ordine_brani === k }))])
+      }
+      case 'ordina-ospite': {
+        const p = S.lib.progetti[0]
+        p.ordine_brani = arg
+        memo.set(chiaveOrdineOspite(p.chiave_ordine), arg === 'personale' ? null : arg)
+        return ridisegna()
+      }
       case 'ordina-brani': {
         // Personalizzato la prima volta parte dall'ordine che si stava guardando (come la libreria)
         if (arg === 'personale') { await api('POST', `/api/progetti/${pid}/ordine`, { ids: braniDi(pid).map(b => b.id) }); return ricarica() }
@@ -3074,7 +3092,7 @@ async function aggiornaOspite() {
   if (!S.ospite || !S.ospite.scheda) return
   let scheda
   try { scheda = await leggiScheda(S.ospite.scheda) } catch { return }
-  const lib = libOspite(scheda)
+  const lib = libOspite(scheda, S.ospite.scheda || S.ospite.chiave)
   const firma = l => JSON.stringify([l.progetti[0].scaricabile, l.brani.map(b => [b.titolo, b.url])])
   if (firma(lib) === firma(S.ospite.lib)) return
   S.ospite.lib = lib
@@ -3082,8 +3100,8 @@ async function aggiornaOspite() {
   await caricaLib()
   if (c) {  // il brano in ascolto resta in coda col suo indirizzo, la coda si rifà sulla lista nuova
     const url = A.currentSrc
-    S.coda = S.lib.brani.filter(b => b.audio).map(b => voce(b))
-    S.i = Math.max(0, S.lib.brani.findIndex(b => b.url === url))
+    S.coda = braniDi(1).filter(b => b.audio).map(b => voce(b))
+    S.i = Math.max(0, S.coda.findIndex(x => S.perBrano.get(x.bid)?.url === url))
   }
   ridisegna()
   avviso('Aggiornato: ci sono novità in questo progetto')
