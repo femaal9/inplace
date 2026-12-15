@@ -40,6 +40,7 @@ const Lingua = (() => {
     'Ultimi ascoltati': 'Recently played', 'Ordine di chi l’ha condiviso': 'Order set by the sender',
     // benvenuto e solo ascolto
     'Tutti i tuoi bounce, al loro posto.': 'All your bounces, in place.',
+    'Tutti i tuoi bounce,': 'All your bounces,', 'al loro posto.': 'in place.',
     'Progetti, versioni, commenti al minuto e link d\'ascolto per gli artisti. I file restano nel tuo Dropbox, in una cartella tutta per In Place: l\'app non vede nient\'altro.':
       'Projects, versions, time-stamped comments and listening links for artists. Your files stay in your Dropbox, in a folder just for In Place: the app can’t see anything else.',
     'Collega Dropbox': 'Connect Dropbox', 'Entra solo per ascoltare': 'Just listen',
@@ -337,11 +338,12 @@ const Lingua = (() => {
     window.confirm = m => conferma(traduci(String(m)))
   }
 
-  // --- scelta della lingua: bottoni con data-lingua (prima schermata e Impostazioni) ---
+  // --- scelta della lingua: bottoni con data-lingua (prima schermata, Impostazioni, I tuoi ascolti, pagina di un link) ---
   function imposta(l) {
     if (l === lingua) return
     scrivi(CHIAVE, l)
-    location.reload()
+    // si ricarica restando sulla pagina dov'eri (?riprendi: niente ritorno alla Home, 15/12)
+    const u = new URL(location.href); u.searchParams.set('riprendi', '1'); location.replace(u.href)
   }
   document.addEventListener('click', e => {
     const b = e.target.closest?.('[data-lingua]')

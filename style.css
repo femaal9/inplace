@@ -1223,3 +1223,8 @@ body.ospite .azioni { padding-top: 4px; padding-bottom: 8px; }
   body.ospite .azioni { padding-right: 0; }
   body.ospite .azioni .ordine-brani { margin-right: -2px; }
 }
+/* schermata d'accesso uguale in inglese e in italiano (15/12 notte, Matteo: cambiando lingua "si modifica la grandezza"):
+   titolo sempre su due righe (in app.js) e i due tasti larghi uguali, qualunque sia la lunghezza del testo */
+.benvenuto .btn.grande { width: 100%; max-width: 300px; justify-content: center; }
+/* lingua in fondo a "I tuoi ascolti" e alla pagina di un link d'ascolto (15/12 notte) */
+.lingua-piede .imp-scelta { justify-content: center; margin: -16px 0 32px; }

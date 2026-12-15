@@ -413,7 +413,7 @@ function benvenuto(msg = '') {
   document.body.classList.add('fuori')
   $('#principale').innerHTML = `<div class="benvenuto">
     <div class="logo-grande">IN PLACE</div>
-    <h1>Tutti i tuoi bounce, al loro posto.</h1>
+    <h1>Tutti i tuoi bounce,<br>al loro posto.</h1>
     <p>Progetti, versioni, commenti al minuto e link d'ascolto per gli artisti. I file restano nel tuo Dropbox,
       in una cartella tutta per In Place: l'app non vede nient'altro.</p>
     ${msg ? `<p class="muted">${esc(msg)}</p>` : ''}
@@ -456,7 +456,8 @@ function pagAscoltatore() {
       <span class="pr-q">${c.aggiunto ? quando(c.aggiunto) : ''}</span><span></span></a>`).join('')}</div>`
       : `<div class="vuoto"><b>Ancora niente</b>Incolla qui sopra un link d’ascolto che ti hanno mandato, oppure aprilo con In Place: lo ritrovi qui ogni volta, sempre aggiornato con le versioni nuove.</div>`}
     <p class="nota-ospite ascoltatore-piede">I link restano su questo dispositivo.
-      <button class="link-btn" data-az="entra">Produci? Collega Dropbox</button> · <button class="link-btn" data-az="esci-ascolto">Esci</button></p></div>`
+      <button class="link-btn" data-az="entra">Produci? Collega Dropbox</button> · <button class="link-btn" data-az="esci-ascolto">Esci</button></p>
+    <div class="lingua-piede">${Lingua.scelta()}</div></div>`  /* lingua anche per chi ascolta (15/12 notte, Matteo) */
 }
 
 // i dati di un link d'ascolto: {t: titolo, a: artista, s: sfondo, c: cover, b: [[titolo, url, durata, tonalità, bpm], ...]}
@@ -901,6 +902,7 @@ function pagAscolta() {
       ${p.scaricabile || brani.length > 1 ? `<div class="azioni">${p.scaricabile ? `<button class="ic" data-az="scarica-tutti" title="Scarica tutti i brani">${IC.scarica}</button>` : ''}${brani.length > 1 ? tastoOrdine(p.ordine_brani, 'ordine-ospite', ORDINI_OSPITE(brani)) : ''}</div>` : ''}  <!-- via il play grande (12/12, Matteo): si tocca il brano -->
       ${tracklist(brani)}
       <p class="nota-ospite">Brani inediti condivisi con In Place. ${p.scaricabile ? 'Puoi scaricarli per te' : 'Sono qui per l’ascolto'}: non girare il link e non diffonderli senza il permesso dell’autore. Chi te li ha mandati vede quante volte vengono ascoltati, in forma anonima. <a href="privacy.html" target="_blank" rel="noopener">Privacy e segnalazioni</a></p>
+      <div class="lingua-piede">${Lingua.scelta()}</div>
     </div>`
 }
 
