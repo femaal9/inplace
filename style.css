@@ -1201,24 +1201,16 @@ body.ospite .azioni { padding-top: 4px; padding-bottom: 8px; }
 @media (max-width: 760px) {
   #player { background: color-mix(in srgb, var(--testo) 7%, var(--riq)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--testo) 14%, transparent), 0 4px 16px rgba(0, 0, 0, .45); }
 }
-/* mini-player "liquid glass" sul telefono, sul modello Apple (15/12, Matteo): capsula che galleggia sopra la pagina,
-   staccata dai bordi e dalla barra in basso; vetro chiaro e trasparente, luce sul bordo in alto, la pagina ci scorre sotto */
+/* mini-player "liquid glass" sul telefono (15/12, Matteo): rettangolare come prima (la capsula non convinceva); vetro chiaro e trasparente, luce sul bordo in alto, la pagina ci scorre sotto */
 @media (max-width: 760px) {
-  :root { --player: 74px; }
   #principale, #pannello { grid-row: 2 / 4; }
   body:has(#player:not(.vuoto-pl)) #principale, body:has(#player:not(.vuoto-pl)) #pannello { padding-bottom: calc(var(--player) + 12px); }
-  #player { z-index: 3; align-self: start; height: 64px; margin: 0 12px; padding: 0 8px 0 12px; border-radius: 32px; overflow: hidden;
+  #player { z-index: 3; height: var(--player); margin: 0 8px; border-radius: 8px; overflow: hidden;
     background: color-mix(in srgb, var(--riq) 28%, transparent) linear-gradient(180deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .04) 55%, rgba(255, 255, 255, .07));
     -webkit-backdrop-filter: blur(14px) saturate(190%) brightness(1.08); backdrop-filter: blur(14px) saturate(190%) brightness(1.08);
     box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, .45), inset 0 -1px 0.5px rgba(255, 255, 255, .12), inset 0 0 0 0.5px rgba(255, 255, 255, .22),
       inset 0 0 20px rgba(255, 255, 255, .05), 0 10px 30px rgba(0, 0, 0, .35), 0 2px 6px rgba(0, 0, 0, .2); }
   body:not(.tema-riquadri) #player::before { content: none; }
-  #player .pl-sx .cover { border-radius: 12px; }
-  /* la barretta di avanzamento dentro la capsula, senza toccare le curve */
-  #player .pl-barra { padding: 0 20px; transform: translateY(-3px); }
-  /* play concentrico alla curva destra della capsula: 12 px dal bordo, come la copertina a sinistra */
-  #player .pl-tasti { right: 4px; }
-  #player .pl-play { border-radius: 50%; }
 }
 /* play/pausa del mini-player colorato come gli altri play (colore del tema, anche Adattivo), non più icona bianca (15/12, Matteo) */
 @media (max-width: 760px) { .pl-play { background: var(--acc); color: var(--su-acc); } }

@@ -3409,8 +3409,7 @@ async function impostazioni() {
 let nascostaDa = 0
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden) { nascostaDa = Date.now(); return }
-  // riaperta dopo più di 30 minuti (sul telefono l'app resta in memoria): si riparte dalla Home, come aprendola (15/12)
-  if (!S.ospite && nascostaDa && Date.now() - nascostaDa > 30 * 60e3 && rotta().vista !== 'ascolta' && !$('.modale')) location.hash = '#/'
+  // riaperta dopo tanto: resta dove l'avevi lasciata (15/12 sera, Matteo: "fammela trovare sempre come l'avevo lasciata")
   if (S.ospite) { commentiOspite(); return aggiornaOspite() }
   if (!Dbx.collegato()) return
   if (await Archivio.cambiataAltrove()) { await ricarica(); Off.sincronizza() }
@@ -3519,8 +3518,15 @@ window.addEventListener('beforeunload', e => {
 
 // link d'ascolto nuovi: ?a=DATI (vedi attivaCondivisione); dentro l'app si usa sempre #/ascolta/DATI
 { const a = new URLSearchParams(location.search).get('a'); if (a) history.replaceState(null, '', location.origin + location.pathname + '#/ascolta/' + a) }
-// In Place si apre sempre sulla Home (15/12, Matteo), anche da un preferito o dall'ultima pagina; i link d'ascolto no
-{ const v = (location.hash.match(/^#\/(\w*)/) || [])[1] || ''; if (v && v !== 'ascolta') history.replaceState(null, '', location.pathname + location.search + '#/') }
+// In Place si apre sulla Home (15/12, Matteo), anche da un preferito; i link d'ascolto no. Se invece l'app iPhone la riapre
+// dopo che iOS l'ha chiusa da solo (memoria, giorni in sottofondo) arriva con ?riprendi: resta sulla pagina dov'eri.
+// Solo chiudendola tu (via dalle app aperte) si riparte dalla Home (15/12 sera)
+{
+  const q = new URLSearchParams(location.search), riprendi = q.has('riprendi')
+  if (riprendi) { q.delete('riprendi'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash) }
+  const v = (location.hash.match(/^#\/(\w*)/) || [])[1] || ''
+  if (v && v !== 'ascolta' && !riprendi) history.replaceState(null, '', location.pathname + location.search + '#/')
+}
 ;(async () => {
   try { if (await Dbx.ritorno()) avviso('Dropbox collegato') } catch (e) { sbaglio(e) }
   await Off.init()
