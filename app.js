@@ -185,6 +185,8 @@ function scomponi(titolo) {
 }
 // 26/10, Matteo: nome artista sotto il titolo del brano sempre in MAIUSCOLO, solo a schermo (i dati restano come sono)
 const maiu = s => String(s || '').toLocaleUpperCase('it')
+// sotto il titolo (15/12, Matteo): l'artista sempre in MAIUSCOLO, poi un pallino, poi gli autori separati da virgole
+const artistaAutori = (art, autori = []) => [maiu(art), autori.filter(Boolean).join(', ')].filter(Boolean).join(' · ')
 const maiuscoleIniziali = s => s.toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase())
 
 // --- stato ---
@@ -425,6 +427,7 @@ function libOspite(d, chiaveOrdine = '') {
     fissato: 0, cartella_id: null, creato: ora, modificato: ora, n_brani: brani.length, senza_audio: 0, scaricabile: !!d.d, autore: d.k === 'a',
     ordine_brani: (m => ORDINI_OSPITE(brani)[m] ? m : 'personale')(memo.get(chiaveOrdineOspite(chiaveOrdine))), chiave_ordine: chiaveOrdine,
     durata: brani.reduce((s, b) => s + (b.durata || 0), 0) }
+  if (!p.autore && p.artista) for (const b of brani) b.artista ||= p.artista  // anche nel link d'ascolto l'artista sotto ogni titolo (15/12)
   return { progetti: [p], cartelle: [], brani }
 }
 
@@ -577,13 +580,13 @@ const sceltaStato = (vid, stato) => vid ? `<span class="stato" data-s="${stato |
 function rigaBrano(b, i, multi, ordinabile) {
   const x = S.info.get(b.id), p = S.perId.get(b.progetto_id), c = S.coda[S.i]
   const ora = c && c.bid === b.id, suona = ora && !A.paused
-  // nella pagina del progetto l'artista del progetto non si ripete su ogni riga (QA 12/12): restano gli autori
-  const art = b.artista || x.interprete, ripete = !multi && p && art && [p.artista, p.titolo].some(v => v && norm(v) === norm(art))
+  // l'artista c'è sempre, anche nella pagina del suo progetto (15/12, Matteo: "sempre messo in maiuscolo sotto")
+  const art = b.artista || x.interprete || (p && !p.autore ? p.artista : '')
   // nella pagina di un autore il suo nome non si ripete su ogni riga (QA 12/12)
   // anche nel link d'ascolto di un autore (15/12): il suo nome è già in alto
   const { vista: v_, arg: a_ } = rotta(), io = v_ === 'autore' ? decodeURIComponent(a_ || '') : S.ospite && p && p.autore ? norm(p.titolo) : null
   const autori = io ? x.autori.filter(a => norm(a) !== io) : x.autori
-  const sotto = [ripete ? '' : maiu(art), autori.join(', ')].filter(Boolean).join(' · ')
+  const sotto = artistaAutori(art, autori)
   // il link dell'audio si chiede prima del clic: così il play parte subito (e su iPhone parte davvero)
   if (b.audio && !S.ospite && !Archivio.senzaRete && !Off.ha(b.versione_id)) Dbx.linkSubito(percorsoAscolto(b.versione_id))
   const off = !S.ospite && b.audio && Off.ha(b.versione_id), inArrivo = !off && !S.ospite && Off.scarica_.has(b.versione_id)
@@ -951,7 +954,7 @@ function pannello() {
       <button class="ic cuore ${lb.preferito ? 'on' : ''}" data-az="cuore" data-arg="${b.id}">${lb.preferito ? IC.cuorePieno : IC.cuore}</button></div>
     <input class="campo pn-artista" data-brano="artista" value="${esc(b.artista || '')}" placeholder="Artista" spellcheck="false">
     <input class="campo pn-artista pn-produttore" data-brano="produttore" value="${esc(b.produttore || '')}" placeholder="Produttore" spellcheck="false" title="Produttore">
-    <p class="pn-sotto">${[!b.artista && x.interprete && esc(maiu(x.interprete)), ...x.autori.map(a => `<a href="#/autore/${encodeURIComponent(norm(a))}">${esc(a)}</a>`)].filter(Boolean).join(', ') || (b.artista ? '' : esc(p.titolo))}</p>
+    <p class="pn-sotto">${[!b.artista && x.interprete && esc(maiu(x.interprete)), x.autori.map(a => `<a href="#/autore/${encodeURIComponent(norm(a))}">${esc(a)}</a>`).join(', ')].filter(Boolean).join(' · ') || (b.artista ? '' : esc(p.titolo))}</p>
     <div class="carta"><h3>Info</h3>
       <div class="pn-meta">
         <label>BPM<input class="campo" data-versione="bpm" inputmode="decimal" value="${v.bpm ?? ''}" placeholder="${v.bpm_auto ? Math.round(v.bpm_auto) + ' (auto)' : '—'}"></label>
@@ -1424,7 +1427,7 @@ function disegnaPlayer() {
   cov.style.backgroundImage = uc ? `url('${uc}')` : ''
   $('#pl-titolo').textContent = x.nome + (b && b.nver > 1 && c.etichetta ? ` (${c.etichetta})` : '')
   $('#pl-titolo').href = `#/progetto/${c.pid}`
-  $('#pl-sub').textContent = [maiu((b && b.artista) || x.interprete), ...x.autori].filter(Boolean).join(', ') || (p && p.titolo) || ''
+  $('#pl-sub').textContent = artistaAutori((b && b.artista) || x.interprete, x.autori) || (p && p.titolo) || ''
   sessione(c, x, $('#pl-sub').textContent, p, uc)
   const cu = $('#pl-cuore')
   cu.classList.toggle('on', !!(b && b.preferito))
@@ -1458,7 +1461,7 @@ function disegnaSchermo() {
     <div class="sc-testa"><button class="ic" data-sc="chiudi" title="Chiudi">${IC.giu}</button>
       <div><small>${S.ospite ? 'In ascolto' : 'In riproduzione da'}</small><b>${esc({ recenti: 'Ascoltati di recente', top: 'Più ascoltati', link: 'Ascolti dai link' }[S.contesto] || (p ? p.titolo : ''))}</b></div>${S.ospite ? '<span class="sc-vuoto"></span>' : `<button class="ic" data-sc="altro" title="Altro">${IC.altro}</button>`}</div>
     ${coverHtml(p, 'sc-cover')}
-    <div class="sc-titolo"><div><b>${esc(x.nome)}</b><span>${esc([maiu((b && b.artista) || x.interprete), ...x.autori].filter(Boolean).join(', ') || (p ? p.titolo : ''))}${b && b.nver > 1 && c.etichetta ? ' · ' + esc(c.etichetta) : ''}${S.ospite && b && bpmKey(b) ? ' · ' + esc(bpmKey(b)) : ''}</span></div>
+    <div class="sc-titolo"><div><b>${esc(x.nome)}</b><span>${esc(artistaAutori((b && b.artista) || x.interprete, x.autori) || (p ? p.titolo : ''))}${b && b.nver > 1 && c.etichetta ? ' · ' + esc(c.etichetta) : ''}${S.ospite && b && bpmKey(b) ? ' · ' + esc(bpmKey(b)) : ''}</span></div>
       ${S.ospite ? '' : `<button class="ic cuore ${b && b.preferito ? 'on' : ''}" data-sc="cuore">${b && b.preferito ? IC.cuorePieno : IC.cuore}</button>`}</div>
     <div id="sc-barra"><div class="sc-binario"><div class="sc-pieno"></div></div></div>
     <div class="sc-tempi"><span id="sc-ora">0:00</span><span id="sc-tot">0:00</span></div>
