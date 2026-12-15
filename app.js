@@ -2991,7 +2991,7 @@ async function impostazioni() {
         <small>Un file .inplace-tema cambia colori, font e disposizione dell'app. Vale per questo dispositivo; Originale torna all'aspetto di In Place.</small></div>
       <div class="imp"><b>Dropbox</b><small>Collegato${memo.get('bounces-nome') ? ' come ' + esc(memo.get('bounces-nome')) : ''}. I file restano nel tuo Dropbox, in Applicazioni/Bounces Studio.</small>
         <button class="btn" data-esci>Scollega Dropbox</button></div>
-      <div class="imp"><b>Privacy e licenze</b><small><a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="LICENSES/README.txt" target="_blank" rel="noopener">Licenze open source</a> (lamejs, LGPL-3.0)</small></div>
+      <div class="imp"><b>Supporto, privacy e licenze</b><small><a href="supporto.html" target="_blank" rel="noopener">Supporto</a> · <a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="LICENSES/README.txt" target="_blank" rel="noopener">Licenze open source</a> (lamejs, LGPL-3.0)</small></div>
       <div class="fondo-modale"><button class="btn pieno" data-ok>Fatto</button></div></div>`
   }
   await disegna()
