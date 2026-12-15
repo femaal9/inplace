@@ -216,6 +216,7 @@ const sbaglio = e => { console.error(e); avviso(e.message || String(e), true) }
 async function caricaLib() {
   S.lib = S.ospite ? S.ospite.lib : await api('GET', '/api/libreria')
   S.perId = new Map(S.lib.progetti.map(p => [p.id, p]))
+  setTimeout(() => Adattivo.preparaTutti(), 1500)  // colori Adattivo pronti in anticipo
   S.perBrano = new Map(S.lib.brani.map(b => [b.id, b]))
   S.info = new Map()
   const autori = new Map()
@@ -602,11 +603,11 @@ function disegnaPagina() {
   const { vista, arg } = rotta()
   const pag = S.ospite ? pagAscolta : { '': pagHome, cerca: pagCerca, libreria: pagLibreria, progetti: pagProgetti, progetto: pagProgetto,
     autore: pagAutore, preferiti: pagPreferiti, condivisi: pagCondivisi, cartella: pagCartella }[vista] || pagHome
+  adattivoQui()  // prima della pagina: colore e pagina nuovi arrivano insieme
   $('#principale').innerHTML = pag(arg)
   $('#vai-home').classList.toggle('on', vista === '')
   const scheda = ['cerca', 'progetti', 'libreria', 'progetto', 'autore', 'preferiti', 'cartella'].includes(vista) ? 'libreria' : vista === 'ascolta' ? 'condivisi' : vista
   $$('#schede a').forEach(a => a.classList.toggle('on', a.dataset.scheda === scheda))  // 15/12: Home · Progetti · Condivisi
-  adattivoQui()
   // si preparano i primi 10 s dei primi brani della pagina (uno alla volta, dal primo)
   const primi = S.ospite ? braniDi(1) : vista === 'progetto' ? braniDi(+arg) : vista === 'preferiti' ? preferiti() : vista === '' ? braniRecenti() : []
   setTimeout(() => primi.filter(suonabile).slice(0, Avvio.PER_PAGINA).forEach(b => Avvio.prepara(b.versione_id)), 300)
@@ -3065,23 +3066,64 @@ function applicaColore() {
 // ADATTIVO (15/12, Matteo): di base bianco; quando parte un brano prende il colore della copertina del suo progetto
 // (Cil → giallo). Non la media (verrebbe un marrone): il colore vivo che c'è di più, schiarito quanto serve per leggersi sul nero
 const Adattivo = {
-  colore: '#F2F2F2', chiave: '', cache: new Map(),
+  // all'apertura dell'app riparte dal colore che c'era, senza passare dal bianco
+  colore: (() => { try { const c = localStorage.getItem('inplace-adattivo-ora'); return /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#F2F2F2' } catch { return '#F2F2F2' } })(), chiave: '',
+  // colori già calcolati, salvati sul dispositivo (QA 15/12, Matteo: "ci mette tanto"): così aprendo un progetto il colore
+  // cambia insieme alla pagina, senza aspettare la copertina. Chiave: la copertina; se il progetto è cambiato si ricalcola dopo
+  noti: (() => { try { return new Map(Object.entries(JSON.parse(localStorage.getItem('inplace-adattivo-colori') || '{}'))) } catch { return new Map() } })(),
+  inCorso: new Set(),
+  salvaNoti() {
+    const tutti = [...this.noti].slice(-400)
+    try { localStorage.setItem('inplace-adattivo-colori', JSON.stringify(Object.fromEntries(tutti))) } catch {}
+  },
+  // il colore di un progetto se si sa già (subito), se no null e parte il calcolo
+  di(p) {
+    if (!p) return '#F2F2F2'
+    if (!p.cover) return vivace(COLORI[p.sfondo] || COLORI[1])
+    const k = `${p.cover}|${p.modificato}`
+    if (this.noti.has(k)) return this.noti.get(k)
+    this.calcola(p, k)
+    // nell'attesa quello della stessa copertina calcolato prima, se c'è
+    const vecchio = [...this.noti.keys()].reverse().find(x => x.startsWith(p.cover + '|'))
+    return vecchio ? this.noti.get(vecchio) : null
+  },
+  async calcola(p, k) {
+    if (this.inCorso.has(k)) return
+    this.inCorso.add(k)
+    try {
+      const mk = `${p.cover}|${p.modificato}|p`
+      let url = p.coverUrl || Off.cover.get(p.cover) || Mini.url.get(mk)
+      if (!url && !Mini.no.has(p.cover)) { await Mini.carica(p, false, mk); url = Mini.url.get(mk) }
+      if (!url) url = urlCover(p)
+      if (!url) return
+      const img = new Image()
+      img.crossOrigin = 'anonymous'
+      img.src = url
+      await img.decode()
+      let c
+      try { c = coloreVivo(img) } catch { c = '#F2F2F2' }
+      for (const x of [...this.noti.keys()]) if (x.startsWith(p.cover + '|')) this.noti.delete(x)
+      this.noti.set(k, c)
+      this.salvaNoti()
+      if (this.chiave === k) this.metti(c)
+    } catch {} finally { this.inCorso.delete(k) }
+  },
   aggiorna(p) {
     if (Imp.get('colore', 'bianco') !== 'adattivo') return
-    const url = p && p.cover ? urlCover(p) : null, chiave = p ? (url ? `${p.cover}:${p.modificato}` : 'sfondo:' + p.sfondo) : ''
-    if (chiave === this.chiave) return
-    this.chiave = chiave
-    if (!p) return this.metti('#F2F2F2')
-    if (this.cache.has(chiave)) return this.metti(this.cache.get(chiave))
-    if (!url) return this.metti(this.salva(chiave, vivace(COLORI[p.sfondo] || COLORI[1])))
-    const img = new Image()
-    img.crossOrigin = 'anonymous'
-    img.onload = () => { try { this.salva(chiave, coloreVivo(img)) } catch { this.salva(chiave, '#F2F2F2') } if (this.chiave === chiave) this.metti(this.cache.get(chiave)) }
-    img.onerror = () => { if (this.chiave === chiave) this.metti('#F2F2F2') }
-    img.src = url
+    this.chiave = p && p.cover ? `${p.cover}|${p.modificato}` : ''
+    const c = this.di(p)
+    if (c) this.metti(c)  // se non si sa ancora resta il colore di prima, poi arriva quello giusto (niente colore sbagliato in mezzo)
   },
-  salva(k, c) { this.cache.set(k, c); return c },
-  metti(c) { if (c === this.colore) return; this.colore = c; applicaColore(); disegnaOndaPannello() },
+  // in sottofondo, uno alla volta: i colori di tutti i progetti con la copertina, per averli pronti
+  async preparaTutti() {
+    if (Imp.get('colore', 'bianco') !== 'adattivo' || !S.lib || S.ospite) return
+    for (const p of S.lib.progetti) {
+      if (!p.cover || this.noti.has(`${p.cover}|${p.modificato}`)) continue
+      await this.calcola(p, `${p.cover}|${p.modificato}`)
+      await new Promise(r => setTimeout(r, 50))
+    }
+  },
+  metti(c) { if (c === this.colore) return; this.colore = c; try { localStorage.setItem('inplace-adattivo-ora', c) } catch {} applicaColore(); disegnaOndaPannello() },
 }
 // quale progetto dà il colore (15/12, Matteo: "il colore resta finché non si apre un altro progetto"): l'ultimo progetto
 // aperto o l'ultimo da cui è partito un brano; resta anche tornando in Home e riaprendo l'app. All'inizio bianco
@@ -3324,7 +3366,7 @@ async function impostazioni() {
     if (b) {
       Imp.set(b.dataset.imp, b.dataset.val)
       if (b.dataset.imp === 'qualita-offline') Off.sincronizza()
-      if (b.dataset.imp === 'colore') { Adattivo.chiave = ''; if (Imp.get('colore') === 'adattivo') adattivoQui(); applicaColore(); disegnaOndaPannello() }
+      if (b.dataset.imp === 'colore') { Adattivo.chiave = ''; if (Imp.get('colore') === 'adattivo') { adattivoQui(); Adattivo.preparaTutti() } applicaColore(); disegnaOndaPannello() }
       return disegna()
     }
     if (e.target.closest('[data-tema]')) { usaTema(null); return disegna() }

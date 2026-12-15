@@ -647,7 +647,7 @@ body.ospite .tr .ver { gap: 8px; color: var(--tenue); font-size: 13px; font-vari
   /* il grigio della pagina arriva fino alla barra nera in basso, anche dietro il mini-player (15/12, Matteo) */
   body:not(.tema-riquadri) #player::before { content: ""; position: absolute; top: 0; bottom: 0; left: -8px; right: -8px; background: var(--riq); z-index: -1; pointer-events: none; }
   .pl-dx #pl-pannello { display: none; }
-  .pl-tasti { right: 8px; bottom: 14px; }
+  .pl-tasti { right: 8px; bottom: 12px; }  /* QA 15/12: il play stava 2 px sopra il centro di copertina e titoli */
   .pl-play { width: 40px; height: 40px; }
   .pl-play svg { width: 22px; height: 22px; }
   .pl-sx { padding-right: 52px; }
@@ -1180,3 +1180,5 @@ body.tema-copertina-grande .testa .avatar { border-radius: 50%; font-size: 84px;
 .carta h3 .cr-tasti .btn svg { width: 12px; height: 12px; }
 /* scelta della lingua nella prima schermata (15/12) */
 .lingua-benvenuto { justify-content: center; margin: 0 0 22px; }
+/* QA 15/12: il riquadro "Ancora niente" sotto il campo del link stava rientrato (40 px) rispetto al campo (16 px) */
+.link-condiviso ~ .vuoto { margin-left: 0; margin-right: 0; }
