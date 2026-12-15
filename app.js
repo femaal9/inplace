@@ -1726,7 +1726,8 @@ function sessione(c, x, sub, p, uc) {
   if (chiave === chiaveSessione) return statoSessione()
   chiaveSessione = chiave
   try {
-    MS.metadata = new MediaMetadata({ title: x.nome + (c.etichetta ? ` (${c.etichetta})` : ''), artist: sub, album: p ? p.titolo : 'In Place',
+    // solo il titolo del brano com'è nel progetto, senza la versione tra parentesi (15/12 notte, Matteo)
+    MS.metadata = new MediaMetadata({ title: x.nome, artist: sub, album: p ? p.titolo : 'In Place',
       artwork: [uc ? { src: uc, sizes: '512x512' } : { src: new URL('icona-512.png', location.href).href, sizes: '512x512', type: 'image/png' }] })
   } catch {}
   statoSessione()
