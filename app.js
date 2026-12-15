@@ -147,7 +147,7 @@ const Mini = {
 }
 const urlCover = (p, grande = false) => {
   if (!p || !p.cover) return null
-  if (p.coverUrl) return p.coverUrl
+  if (p.coverUrl) return FotoCondivise.get(p.coverUrl)
   if (Off.cover.has(p.cover)) return Off.cover.get(p.cover)
   const m = Mini.get(p, grande)
   if (m !== undefined) return m
@@ -157,7 +157,45 @@ const coverStile = (p, grande = false) => { const u = urlCover(p, grande); retur
 const coverClasse = p => p && p.cover ? 'cover' : `cover sf-${Math.min(10, Math.max(1, parseInt(p && p.sfondo) || 1))}`
 const coverHtml = (p, extra = '', grande = /sc-cover|pn-cover/.test(extra)) => `<div class="${coverClasse(p)} ${extra}" ${coverStile(p, grande)}></div>`
 // copertina di un progetto condiviso da un altro produttore: la sua foto (link Dropbox, controllato) o la sfumatura
-const coverCondiviso = c => { const u = soloDropbox(c.cover), t = c.autore ? ' tonda' : ''; return u ? `<div class="cover${t}" style="background-image:url('${esc(u)}')"></div>` : `<div class="cover${t} sf-${Math.min(10, Math.max(1, parseInt(c.sfondo) || 1))}"></div>` }
+// copertine dei progetti condivisi (15/12 notte, Matteo: "le foto dei condivisi non si ricaricassero ogni volta"):
+// la prima volta si scaricano e si tengono sul telefono (Cache Storage); poi si mostrano da lì, subito, senza rete.
+// Una volta al giorno si ricontrolla in sottofondo se l'autore ha cambiato la foto
+const FotoCondivise = {
+  CACHE: 'inplace-foto-condivise', url: new Map(), inCorso: new Set(), controllate: new Set(),
+  // l'indirizzo da usare: la copia sul telefono se è pronta, se no il link (e intanto parte il salvataggio)
+  get(u) { if (!u) return null; if (this.url.has(u)) return this.url.get(u); this.carica(u); return u },
+  async carica(u, ridisegna = true) {
+    if (this.inCorso.has(u) || !('caches' in window)) return
+    this.inCorso.add(u)
+    try {
+      const c = await caches.open(this.CACHE)
+      const r = await c.match(u)
+      if (r) this.metti(u, await r.blob(), ridisegna)
+      // se l'autore ha cambiato foto: si ricontrolla al massimo una volta al giorno
+      const visto = JSON.parse(memo.get('inplace-foto-controllate') || '{}')
+      if (this.controllate.has(u) || (r && Date.now() - (visto[u] || 0) < 864e5)) return
+      this.controllate.add(u)
+      visto[u] = Date.now()
+      memo.set('inplace-foto-controllate', JSON.stringify(Object.fromEntries(Object.entries(visto).sort((a, b) => b[1] - a[1]).slice(0, 300))))
+      const nuova = await fetch(u, { cache: 'no-store' })
+      if (!nuova.ok) return
+      const b = await nuova.clone().blob()
+      if (!b.size || b.size > 8e6) return  // solo foto vere, non troppo grandi
+      await c.put(u, nuova)
+      if (this.dim.get(u) !== b.size) this.metti(u, b, ridisegna)  // nuova, o l'autore l'ha cambiata
+    } catch {} finally { this.inCorso.delete(u) }
+  },
+  dim: new Map(),
+  metti(u, b, ridisegna) {
+    const prima = this.url.get(u)
+    this.url.set(u, URL.createObjectURL(b)); this.dim.set(u, b.size)
+    if (prima && prima.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(prima), 5000)
+    if (ridisegna) ridisegnaPresto()
+  },
+  // all'avvio: tutte quelle dei condivisi pronte in memoria prima di disegnare (dal telefono ci vogliono pochi ms)
+  async prepara(lista) { await Promise.all(lista.filter(Boolean).map(u => this.carica(u, false).catch(() => {}))) },
+}
+const coverCondiviso = c => { const u = FotoCondivise.get(soloDropbox(c.cover)), t = c.autore ? ' tonda' : ''; return u ? `<div class="cover${t}" style="background-image:url('${esc(u)}')"></div>` : `<div class="cover${t} sf-${Math.min(10, Math.max(1, parseInt(c.sfondo) || 1))}"></div>` }
 const iniziali = nome => nome.split(/\s+/).map(x => x[0]).join('').slice(0, 2)
 // con la foto dell'autore se c'è (25/10), altrimenti le iniziali sul suo colore
 const urlFotoAutore = a => { const p = S.lib && S.lib.foto_autori && S.lib.foto_autori[a.chiave]; return p && !Archivio.senzaRete ? Dbx.linkSubito(p, ridisegnaPresto) : null }
@@ -3530,6 +3568,8 @@ window.addEventListener('beforeunload', e => {
 ;(async () => {
   try { if (await Dbx.ritorno()) avviso('Dropbox collegato') } catch (e) { sbaglio(e) }
   await Off.init()
+  // le foto dei condivisi dal telefono, senza aspettare la rete per quelle nuove (al massimo 300 ms)
+  await Promise.race([FotoCondivise.prepara(Ascolto.lista().map(c => soloDropbox(c.cover))), new Promise(r => setTimeout(r, 300))])
   await mostra()
   allApp({ tipo: 'pronta' })  // l'app per iPhone può passare i file aperti con "Apri con In Place" 
   if (S.lib && !S.ospite) {
