@@ -15,6 +15,8 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS commenti(id INTEGER PRIMARY KEY AUTOINCREMENT, k TEXT NOT NULL, v INTEGER NOT NULL, s REAL, t TEXT NOT NULL, n TEXT NOT NULL, chiave TEXT NOT NULL, creato INTEGER NOT NULL)",
   "CREATE INDEX IF NOT EXISTS commenti_k ON commenti(k, id)",
   "CREATE TABLE IF NOT EXISTS hits(key TEXT PRIMARY KEY, n INTEGER NOT NULL, hour INTEGER NOT NULL)",
+  // ascolti dai link (15/12): solo totali anonimi per brano (versione) del link. Niente su chi ascolta, niente sul suo dispositivo
+  "CREATE TABLE IF NOT EXISTS ascolti(k TEXT NOT NULL, v INTEGER NOT NULL, volte INTEGER NOT NULL, fino REAL NOT NULL, sec REAL NOT NULL, ultimo INTEGER NOT NULL, PRIMARY KEY(k, v))",
 ];
 let schemaReady = null;
 export function ready(db){
@@ -65,7 +67,7 @@ export async function proprietario(db, k, segreto){
   return !!row && row.owner === await sha("owner:" + segreto);
 }
 
-// i commenti degli artisti si cancellano da soli dopo 12 mesi (privacy.html)
+// i commenti degli artisti (e i totali degli ascolti) si cancellano da soli dopo 12 mesi (privacy.html)
 export const SCADENZA_COMMENTI = 365 * 24 * 3600;
 
 // limite di richieste per rete e per ora; vero = troppe
@@ -78,6 +80,7 @@ export async function limited(db, request, action, max){
   await db.batch([
     db.prepare("DELETE FROM hits WHERE hour < ?").bind(hour - 1),
     db.prepare("DELETE FROM commenti WHERE creato < ?").bind(Math.floor(Date.now() / 1000) - SCADENZA_COMMENTI),
+    db.prepare("DELETE FROM ascolti WHERE ultimo < ?").bind(Math.floor(Date.now() / 1000) - SCADENZA_COMMENTI),
   ]);
   return (row?.n || 0) > max;
 }

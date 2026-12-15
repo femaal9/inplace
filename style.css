@@ -1062,3 +1062,41 @@ h1.saluto + .filtri-riga { margin: 0 0 16px; }  /* home classica: in fila col sa
   body.tema-progetti-griglia .prog-riga { padding: 0; }
   body.tema-progetti-griglia .prog-riga .pv { right: 8px; top: 8px; }
 }
+/* pagina dell'autore (15/12, Matteo): le iniziali erano a 84px dentro un tondo da 96-150px e uscivano storte.
+   Ora sono in proporzione al tondo (~36%) e centrate; l'autore resta un cerchio come nella lista Autori */
+.testa .avatar { border-radius: 50%; font-size: 54px; line-height: 1; padding-bottom: .05em; box-sizing: border-box; overflow: hidden; }  /* il padding compensa il font, che disegna le maiuscole un filo in basso */
+@media (max-width: 760px) { .testa .avatar { font-size: 35px; } }
+body.tema-copertina-grande .testa .avatar { border-radius: 50%; font-size: 84px; }
+@media (max-width: 760px) { body.tema-copertina-grande .testa .avatar { font-size: 65px; } }
+/* HOME con la casetta (15/12, Matteo): commenti nuovi, ascoltati di recente, più ascoltati */
+@media (max-width: 760px) { #schede { grid-template-columns: repeat(3, 1fr); } }
+.home .h-testa { margin-top: 18px; align-items: center; }
+.home .h-testa h2 { font-size: 26px; }
+.home .sezione-t .link-piccolo { padding: 0; }
+.h-lista { display: flex; flex-direction: column; }
+.h-riga { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 6px 8px; margin: 0 -8px; border-radius: 10px; cursor: pointer; }
+.h-riga:has(.h-n) { grid-template-columns: 18px 48px minmax(0, 1fr) auto; }
+@media (hover: hover) { .h-riga:hover { background: color-mix(in srgb, var(--testo) 6%, transparent); } }
+.h-riga .cover, .h-riga .avatar { width: 48px; height: 48px; border-radius: 8px; }
+.h-riga .avatar { border-radius: 50%; font-size: 17px; line-height: 1; padding-bottom: .05em; box-sizing: border-box; }
+.h-n { font-size: 15px; font-weight: 700; color: var(--tenue); text-align: center; font-variant-numeric: tabular-nums; }
+.h-t { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.h-t b { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.h-t small { font-size: 13px; color: var(--tenue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.h-riga.ora .h-t b { color: var(--verde); }
+.h-riga .eq-tit { display: inline-flex; flex: none; height: 11px; }
+.h-riga.spento { opacity: .5; }
+.h-q { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; font-size: 13px; color: var(--tenue); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.h-q small { font-size: 12px; }
+.h-su { font-size: 13px; color: var(--tenue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.h-com .riga-titolo { align-items: baseline; }
+.h-com .riga-titolo b { flex: none; }
+.h-testo { color: var(--testo) !important; opacity: .85; }
+.h-min { font-style: normal; font-weight: 700; font-size: 12px; color: var(--testo); background: color-mix(in srgb, var(--testo) 12%, transparent); padding: 2px 7px; border-radius: 99px; }
+.h-vuoto { margin: 24px 0; }
+.h-quando { flex: none; font-size: 13px; color: var(--tenue); white-space: nowrap; }
+.h-com .riga-titolo { gap: 5px; }
+.home .h-testa .sez-az { margin-right: -9px; }  /* al bordo il disegno dell'ingranaggio, come nella pagina Progetti */
+/* ascolti dai link (15/12): fin dove si arriva in media, come barretta sotto il testo */
+.h-barra { display: block; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--testo) 14%, transparent); overflow: hidden; margin-top: 2px; max-width: 160px; }
+.h-barra i { display: block; height: 100%; background: var(--verde); border-radius: 2px; }

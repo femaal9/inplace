@@ -369,7 +369,8 @@ function vistaLibreria() {
     const v = perV.get(b.versione_attiva) || {}
     return { id: b.id, progetto_id: b.progetto_id, titolo: b.titolo, artista: b.artista || '', ordine: b.ordine, creato: b.creato, preferito: b.preferito ? 1 : 0,
       preferito_il: b.preferito_il, versione_id: v.id, etichetta: v.etichetta, stato: v.stato || null, bpm: v.bpm, bpm_auto: v.bpm_auto, tonalita: v.tonalita,
-      tonalita_auto: v.tonalita_auto, durata: v.durata, audio: v.path ? 1 : 0, nver: nver.get(b.id) || 0, ncom: ncom.get(v.id) || 0 }
+      tonalita_auto: v.tonalita_auto, durata: v.durata, audio: v.path ? 1 : 0, nver: nver.get(b.id) || 0, ncom: ncom.get(v.id) || 0,
+      ascolti: b.ascolti || 0, ascoltato: b.ascoltato || 0 }
   }).sort((a, b) => a.progetto_id - b.progetto_id || a.ordine - b.ordine || a.id - b.id)
   const progetti = l.progetti.map(p => {
     const bs = brani.filter(b => b.progetto_id === p.id)
@@ -379,7 +380,13 @@ function vistaLibreria() {
     .sort((a, b) => a.titolo.localeCompare(b.titolo, 'it', { sensitivity: 'base' }))
   // condivisi con me (12/12): link d'ascolto di altri produttori salvati qui; si apre la scheda, sempre aggiornata
   const condivisi = (Array.isArray(l.condivisi) ? l.condivisi : []).filter(c => c && CHIAVE_OK.test(c.k || ''))
-  return { progetti, cartelle, brani, condivisi, foto_autori: { ...(l.foto_autori || {}) }, ordine: l.ordine_libreria || 'ascoltati' }
+  // Home (15/12): i commenti degli artisti (dai link d'ascolto) non ancora letti, degli ultimi 60 giorni
+  const perB = new Map(l.brani.map(b => [b.id, b])), limite = adesso() - 60 * 864e2
+  const commenti_nuovi = l.commenti.filter(m => m.ospite && !m.letto && (m.creato || 0) > limite).map(m => {
+    const v = perV.get(m.versione_id), b = v && perB.get(v.brano_id)
+    return b ? { id: m.id, brano_id: b.id, versione_id: m.versione_id, etichetta: v.etichetta, secondi: m.secondi, testo: m.testo, autore: m.autore || '', creato: m.creato } : null
+  }).filter(Boolean).sort((a, b) => b.creato - a.creato)
+  return { progetti, cartelle, brani, condivisi, commenti_nuovi, foto_autori: { ...(l.foto_autori || {}) }, ordine: l.ordine_libreria || 'ascoltati' }
 }
 
 function vistaProgetto(pid) {
@@ -421,6 +428,17 @@ const ROTTE = {
     l.ordine_libreria = 'personale'
   }, false),
   'POST progetti/:id/ascoltato': n => Archivio.cambia(l => { const p = l.progetti.find(x => x.id === n); if (p) p.ascoltato = adesso() }, false),
+  // riproduzioni (15/12, Matteo): un brano conta dopo 30 s ascoltati davvero; numero e ultima volta stanno sul brano
+  'POST brani/:id/ascoltato': n => Archivio.cambia(l => {
+    const b = l.brani.find(x => x.id === n)
+    if (!b) return
+    b.ascolti = (b.ascolti || 0) + 1
+    b.ascoltato = adesso()
+    const p = l.progetti.find(x => x.id === b.progetto_id)
+    if (p) p.ascoltato = b.ascoltato
+  }, false),
+  // commenti degli artisti letti (aprendo il brano o da "Segna come letti" nella Home)
+  'POST commenti/letti': (_, d) => Archivio.cambia(l => { const ids = new Set(d.ids || []); for (const m of l.commenti) if (ids.has(m.id)) m.letto = true }, false),
 
   'POST progetti': (_, d) => {
     const id = nuovoId(), ora = adesso(), sfondo = 1 + Math.floor(Math.random() * 10)
@@ -913,6 +931,36 @@ const Ospiti = {
       } catch (e) { console.warn('commenti di', p.titolo, e) }
     }
     return nuovi
+  },
+  // chi ascolta dal link: un ascolto anonimo, a brano finito o lasciato (15/12, Matteo: "solo numeri anonimi").
+  // keepalive: parte anche chiudendo la pagina; text/plain: niente richiesta preliminare CORS
+  ascolto(k, v, sec, fino) {
+    if (!COMMENTI_API || !k || !Number.isSafeInteger(v)) return
+    try {
+      fetch(COMMENTI_API + 'ascolto', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ k, v, sec: Math.round(sec), fino: Math.round(fino * 10) / 10 }) }).catch(() => {})
+    } catch {}
+  },
+  // il produttore: i totali degli ascolti dei suoi link, per brano: [{brano_id, volte, fino, durata, ultimo}]
+  // (fino e durata sono somme su tutti gli ascolti: fino / volte = punto medio, fino / durata = quanto in media)
+  async ascolti() {
+    if (!COMMENTI_API || !L()) return []
+    const perV = new Map(L().versioni.map(v => [v.id, v])), perB = new Map()
+    for (const p of L().progetti.filter(x => x.condivisione && x.condivisione.diretto)) {
+      try {
+        const k = await this.registra(p.id)
+        if (!k) continue
+        const { ascolti } = await this.chiama('ascolti', { k, segreto: trova('progetti', p.id).condivisione.segreto })
+        for (const a of ascolti || []) {
+          const v = perV.get(a.v)
+          if (!v) continue
+          const t = perB.get(v.brano_id) || { brano_id: v.brano_id, volte: 0, fino: 0, durata: 0, ultimo: 0 }
+          t.volte += a.volte; t.fino += a.fino; t.durata += (v.durata || 0) * a.volte; t.ultimo = Math.max(t.ultimo, a.ultimo)
+          perB.set(v.brano_id, t)
+        }
+      } catch (e) { console.warn('ascolti di', p.titolo, e) }
+    }
+    return [...perB.values()].sort((a, b) => b.ultimo - a.ultimo)
   },
   // il produttore cancella un commento di un artista: via anche dal server (così l'artista non lo vede più)
   async cancella(m) {

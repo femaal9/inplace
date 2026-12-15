@@ -38,6 +38,7 @@ const IC = {
   giu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
   indietro: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
   cerca: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>',
+  casaTab: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.3 12 4l8 6.3V20h-5v-6h-6v6H4z"/></svg>',  // scheda Home (15/12): a contorno come le altre
   libreria: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.5"/><rect x="3" y="15" width="18" height="5" rx="1.5"/><path d="M6 12h12" stroke-linecap="round"/></svg>',  // 11/12: l'icona a barre era quella di Spotify
   // Preferiti con la stella (11/12): il cuore "Mi piace" era di Spotify. I nomi restano cuore/cuorePieno
   cuore: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3.2l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 16.6l-5.3 2.9 1.1-5.9-4.4-4.1 6-.8z"/></svg>',
@@ -253,6 +254,9 @@ function braniContesto(ctx) {
   if (tipo === 'progetto') return braniDi(+arg)
   if (tipo === 'autore') return (S.perAutore.get(arg) || { brani: [] }).brani
   if (tipo === 'preferiti') return preferiti()
+  if (tipo === 'recenti') return braniRecenti()
+  if (tipo === 'top') return braniTop()
+  if (tipo === 'link') return (S.ascoltiLink || []).map(a => S.perBrano.get(a.brano_id)).filter(Boolean).slice(0, 8)
   return []
 }
 
@@ -551,9 +555,10 @@ function disegnaPagina() {
     autore: pagAutore, preferiti: pagPreferiti, condivisi: pagCondivisi, cartella: pagCartella }[vista] || pagHome
   $('#principale').innerHTML = pag(arg)
   $('#vai-home').classList.toggle('on', vista === '')
-  $$('#schede a').forEach(a => a.classList.toggle('on', a.dataset.scheda === (vista === 'cerca' ? '' : vista === 'ascolta' ? 'condivisi' : vista)))  // la ricerca parte da Progetti
+  const scheda = ['cerca', 'progetti', 'libreria', 'progetto', 'autore', 'preferiti', 'cartella'].includes(vista) ? 'libreria' : vista === 'ascolta' ? 'condivisi' : vista
+  $$('#schede a').forEach(a => a.classList.toggle('on', a.dataset.scheda === scheda))  // 15/12: Home · Progetti · Condivisi
   // si preparano i primi 10 s dei primi brani della pagina (uno alla volta, dal primo)
-  const primi = S.ospite ? S.lib.brani : vista === 'progetto' ? braniDi(+arg) : vista === 'preferiti' ? preferiti() : []
+  const primi = S.ospite ? S.lib.brani : vista === 'progetto' ? braniDi(+arg) : vista === 'preferiti' ? preferiti() : vista === '' ? braniRecenti() : []
   setTimeout(() => primi.filter(suonabile).slice(0, Avvio.PER_PAGINA).forEach(b => Avvio.prepara(b.versione_id)), 300)
 }
 
@@ -615,10 +620,54 @@ function pagHomeClassica() {
   ${tracklist(nuovi, { multi: true })}`
 }
 
-// home (12/12, Matteo): niente più "Ultimi bounce", l'app si apre sui progetti. Il tema può chiedere la home classica
+// HOME con la casetta (15/12, Matteo): l'app si apre qui. Commenti nuovi degli artisti, ascoltati di recente, più ascoltati.
+// Un brano conta come ascoltato dopo 30 s (vedi Conta); i numeri partono dal 15/12
+const braniRecenti = () => S.lib.brani.filter(b => b.ascoltato).sort((a, b) => b.ascoltato - a.ascoltato).slice(0, 8)
+const braniTop = () => S.lib.brani.filter(b => b.ascolti).sort((a, b) => b.ascolti - a.ascolti || b.ascoltato - a.ascoltato).slice(0, 10)
+const nAscolti = n => n === 1 ? '1 ascolto' : `${n} ascolti`
+function rigaHome(b, ctx, destra, i = null, sottoHtml = null) {
+  const p = S.perId.get(b.progetto_id), x = S.info.get(b.id), c = S.coda[S.i], ora = c && c.bid === b.id, suona = ora && !A.paused
+  const sotto = [p && p.titolo, b.etichetta].filter(Boolean).join(' · ')
+  return `<div class="h-riga ${ora ? 'ora' : ''} ${suonabile(b) ? '' : 'spento'}" data-az="suona-h" data-arg="${ctx}:${b.id}" role="button" title="Riproduci">
+    ${i != null ? `<span class="h-n">${i + 1}</span>` : ''}${coverHtml(p)}
+    <span class="h-t"><span class="riga-titolo"><b>${esc(x.nome)}</b>${ora ? `<span class="eq eq-tit ${suona ? '' : 'ferma'}"><i></i><i></i><i></i></span>` : ''}</span>${sottoHtml ?? `<small>${esc(sotto)}</small>`}</span>
+    <span class="h-q">${destra}</span></div>`
+}
 function pagHome() {
-  if (temaAttivo()?.disp.home === 'classica' && S.filtro !== 'autori') return pagHomeClassica()
-  return pagLibreria()
+  const az = `<span class="sez-az"><button class="ic tondo-ic sez-cerca" data-az="cerca-tel" title="Cerca">${IC.cerca}</button><button class="ic tondo-ic" data-az="impostazioni" title="Impostazioni">${IC.ingranaggio}</button></span>`
+  const com = S.lib.commenti_nuovi || [], rec = braniRecenti(), top = braniTop()
+  const comHtml = com.length ? `<div class="sezione-t"><h2>Commenti nuovi</h2><button class="link-piccolo" data-az="letti-tutti">Segna come letti</button></div>
+    <div class="h-lista">${com.slice(0, 6).map(m => {
+      const b = S.perBrano.get(m.brano_id), x = b && S.info.get(b.id)
+      if (!b) return ''
+      const nome = m.autore || 'Artista'
+      return `<div class="h-riga h-com" data-az="commento-h" data-arg="${m.id}" role="button" title="Ascolta da questo punto">
+        <div class="avatar" style="background-color:${coloreTesto(norm(nome))}">${esc(iniziali(nome))}</div>
+        <span class="h-t"><span class="riga-titolo"><b>${esc(nome)}</b><span class="h-su">su ${esc(x.nome)}${m.etichetta ? ' · ' + esc(m.etichetta) : ''}</span><span class="h-quando">· ${quando(m.creato)}</span></span><small class="h-testo">${esc(m.testo)}</small></span>
+        <span class="h-q">${m.secondi != null ? `<em class="h-min" title="Il punto del brano">${tempo(m.secondi)}</em>` : ''}</span></div>`
+    }).join('')}</div>` : ''
+  // ascolti dai link condivisi (15/12): solo numeri anonimi, per brano
+  const dl = (S.ascoltiLink || []).filter(a => S.perBrano.has(a.brano_id)).slice(0, 8)
+  const linkHtml = dl.length ? `<div class="sezione-t"><h2>Ascolti dai link</h2></div><div class="h-lista">${dl.map(a => {
+    const b = S.perBrano.get(a.brano_id), medio = a.fino / a.volte, pc = a.durata ? Math.min(100, Math.round(a.fino / a.durata * 100)) : null
+    const sotto = `<small>In media fino a ${tempo(medio)}${pc != null ? ` · ${pc}%` : ''}</small>${pc != null ? `<span class="h-barra"><i style="width:${pc}%"></i></span>` : ''}`
+    return rigaHome(b, 'link', `${nAscolti(a.volte)}<small>${quando(a.ultimo)}</small>`, null, sotto)
+  }).join('')}</div>` : ''
+  const vuoto = !rec.length && !dl.length ? `<div class="vuoto h-vuoto"><b>Ancora niente qui</b>Ascolta un brano per almeno 30 secondi: qui trovi gli ultimi ascoltati e quante volte hai sentito ogni brano.</div>` : ''
+  return `<div class="pagina sopra home">
+    <div class="sezione-t h-testa"><h2>Home</h2>${az}</div>
+    ${comHtml}
+    ${linkHtml}
+    ${rec.length ? `<div class="sezione-t"><h2>Ascoltati di recente</h2></div><div class="h-lista">${rec.map(b => rigaHome(b, 'recenti', quando(b.ascoltato))).join('')}</div>` : ''}
+    ${top.length ? `<div class="sezione-t"><h2>Più ascoltati</h2></div><div class="h-lista">${top.map((b, i) => rigaHome(b, 'top', nAscolti(b.ascolti), i)).join('')}</div>` : ''}
+    ${vuoto}</div>`
+}
+// i commenti degli artisti si segnano letti (sul brano aperto o tutti dalla Home)
+function segnaLetti(ids) {
+  if (!ids.length || S.ospite) return
+  const via = new Set(ids)
+  S.lib.commenti_nuovi = (S.lib.commenti_nuovi || []).filter(m => !via.has(m.id))
+  api('POST', '/api/commenti/letti', { ids }).catch(() => {})
 }
 
 function pagProgetti() {
@@ -627,6 +676,7 @@ function pagProgetti() {
 }
 
 function pagLibreria() {
+  if (temaAttivo()?.disp.home === 'classica' && S.filtro !== 'autori') return pagHomeClassica()  // 15/12: la classica del tema sta in Progetti
   const tutti = progettiOrdinati(), autori = S.filtro === 'autori'
   const testa = `<div class="sezione-t"><h2>Progetti</h2><span class="sez-az"><button class="ic tondo-ic sez-cerca" data-az="cerca-tel" title="Cerca">${IC.cerca}</button><button class="ic tondo-ic" data-az="impostazioni" title="Impostazioni">${IC.ingranaggio}</button></span></div>`  // il + tolto (12/12): si crea da "Carica bounce" e da "Nuovo progetto" in fondo
   if (!tutti.length) return `<div class="pagina sopra">${testa}
@@ -755,7 +805,7 @@ function pagAscolta() {
     <div class="dopo-testa" style="--c:${col}">
       ${p.scaricabile ? `<div class="azioni"><button class="ic" data-az="scarica-tutti" title="Scarica tutti i brani">${IC.scarica}</button></div>` : ''}  <!-- via il play grande (12/12, Matteo): si tocca il brano -->
       ${tracklist(brani)}
-      <p class="nota-ospite">Brani inediti condivisi con In Place. ${p.scaricabile ? 'Puoi scaricarli per te' : 'Sono qui per l’ascolto'}: non girare il link e non diffonderli senza il permesso dell’autore. <a href="privacy.html" target="_blank" rel="noopener">Privacy e segnalazioni</a></p>
+      <p class="nota-ospite">Brani inediti condivisi con In Place. ${p.scaricabile ? 'Puoi scaricarli per te' : 'Sono qui per l’ascolto'}: non girare il link e non diffonderli senza il permesso dell’autore. Chi te li ha mandati vede quante volte vengono ascoltati, in forma anonima. <a href="privacy.html" target="_blank" rel="noopener">Privacy e segnalazioni</a></p>
     </div>`
 }
 
@@ -815,6 +865,7 @@ async function apriBrano(bid, forza = false) {
   try {
     S.pann = { bid, prog: await api('GET', `/api/progetti/${b.progetto_id}`) }
     S.scelta = bid
+    segnaLetti((S.lib.commenti_nuovi || []).filter(m => m.brano_id === bid).map(m => m.id))
   } catch (e) { return sbaglio(e) }
   ridisegna()
   $('#pannello').scrollTop = 0
@@ -1175,6 +1226,7 @@ async function vai(i) {
   Avvio.sveglia()  // siamo ancora dentro il tocco: iOS lascia partire Web Audio solo così
   Avvio.ferma()
   segnaAscolto(c.pid)
+  Conta.nuovo(c)
   S.dett = null
   // a schermo bloccato si resta sullo stesso <audio>: iOS non fa partire quello nuovo e perde i comandi
   const giaPronto = document.hidden || IOS ? null : pronti.get(c.vid), salto = S.saltaDopo
@@ -1217,6 +1269,40 @@ async function vai(i) {
   try { S.dett = await api('GET', `/api/versioni/${c.vid}`) } catch {}
   if (S.coda[S.i] === c) disegnaPunti()
 }
+// riproduzioni (15/12, Matteo): un brano conta dopo 30 s ascoltati davvero (in play), o intero se è più corto.
+// Si conta a secondi d'orologio; se il telefono rallenta i timer a schermo spento, conta comunque la fine del brano
+// Chi ascolta da un link (15/12): stessa regola, ma l'ascolto parte verso il server solo quando il brano finisce, cambia
+// o la pagina si chiude, con i secondi ascoltati e il punto più avanti raggiunto. Anonimo: niente nome, niente salvato sul dispositivo
+const Conta = {
+  bid: null, sec: 0, fatto: true, fino: 0, dur: 0,
+  nuovo(c) { this.chiudi(); this.bid = c.bid; this.sec = 0; this.fino = 0; this.dur = c.durata || 0; this.fatto = false },
+  passo() {
+    const c = S.coda[S.i]
+    if (this.fatto || !c || c.bid !== this.bid || A.paused) return
+    this.sec++
+    this.fino = Math.max(this.fino, A.currentTime || 0)
+    const d = A.duration || c.durata || 0
+    if (d) this.dur = d
+    if (!S.ospite && this.sec >= (d && d < 31 ? d - 1 : 30)) this.segna(c.bid)
+  },
+  // link: l'ascolto conta se è arrivato a 30 s (o quasi alla fine di un brano corto)
+  chiudi() {
+    const o = S.ospite, b = o && this.bid != null && S.perBrano.get(this.bid)
+    if (!b || this.fatto || !o.k || b.vr == null) return
+    this.fatto = true
+    if (this.sec >= (this.dur && this.dur < 31 ? this.dur - 1 : 30)) Ospiti.ascolto(o.k, b.vr, this.sec, Math.max(this.fino, Math.min(this.sec, this.dur || this.sec)))
+  },
+  segna(bid) {
+    if (this.fatto || S.ospite || bid !== this.bid) return
+    this.fatto = true
+    const b = S.perBrano.get(bid)
+    if (b) { b.ascolti = (b.ascolti || 0) + 1; b.ascoltato = Date.now() / 1000 }
+    api('POST', `/api/brani/${bid}/ascoltato`).catch(() => {})
+    if (rotta().vista === '') ridisegna()
+  },
+}
+setInterval(() => Conta.passo(), 1000)
+addEventListener('pagehide', () => Conta.chiudi())
 // "ultimi ascoltati": il progetto si segna quando parte un suo brano. Se è già il primo e da poco, non si riscrive la libreria
 function segnaAscolto(pid) {
   const p = S.perId.get(pid), ora = Date.now() / 1000
@@ -1302,13 +1388,13 @@ function disegnaSchermo() {
   document.body.classList.toggle('schermo-aperto', aperto)
   if (!aperto) { schermoDisegnato = ''; return }
   const b = S.perBrano.get(c.bid), p = S.perId.get(c.pid), x = b ? S.info.get(b.id) : { nome: '', autori: [], interprete: '' }
-  const chiave = [c.vid, A.paused, S.casuale, S.loop, b && b.preferito, p && p.modificato, !!urlCover(p, true), S.ospite && S.ospite.commenti && commentiQui().length].join('|')
+  const chiave = [c.vid, S.contesto, A.paused, S.casuale, S.loop, b && b.preferito, p && p.modificato, !!urlCover(p, true), S.ospite && S.ospite.commenti && commentiQui().length].join('|')
   if (chiave === schermoDisegnato) return tempiSchermo()  // niente da ridisegnare: solo i tempi
   schermoDisegnato = chiave
   el.style.setProperty('--c', coloreDi(p))
   el.innerHTML = `
     <div class="sc-testa"><button class="ic" data-sc="chiudi" title="Chiudi">${IC.giu}</button>
-      <div><small>${S.ospite ? 'In ascolto' : 'In riproduzione da'}</small><b>${esc(p ? p.titolo : '')}</b></div>${S.ospite ? '<span class="sc-vuoto"></span>' : `<button class="ic" data-sc="altro" title="Altro">${IC.altro}</button>`}</div>
+      <div><small>${S.ospite ? 'In ascolto' : 'In riproduzione da'}</small><b>${esc({ recenti: 'Ascoltati di recente', top: 'Più ascoltati', link: 'Ascolti dai link' }[S.contesto] || (p ? p.titolo : ''))}</b></div>${S.ospite ? '<span class="sc-vuoto"></span>' : `<button class="ic" data-sc="altro" title="Altro">${IC.altro}</button>`}</div>
     ${coverHtml(p, 'sc-cover')}
     <div class="sc-titolo"><div><b>${esc(x.nome)}</b><span>${esc([maiu((b && b.artista) || x.interprete), ...x.autori].filter(Boolean).join(', ') || (p ? p.titolo : ''))}${b && b.nver > 1 && c.etichetta ? ' · ' + esc(c.etichetta) : ''}${S.ospite && b && bpmKey(b) ? ' · ' + esc(bpmKey(b)) : ''}</span></div>
       ${S.ospite ? '' : `<button class="ic cuore ${b && b.preferito ? 'on' : ''}" data-sc="cuore">${b && b.preferito ? IC.cuorePieno : IC.cuore}</button>`}</div>
@@ -1479,6 +1565,10 @@ Object.assign(EVENTI, {
   seeked: () => posizioneSessione(),
   ended: () => {
     statoSessione()
+    const fine = S.coda[S.i]
+    if (fine && S.ospite) { Conta.fino = Conta.dur = A.duration || Conta.dur; Conta.chiudi() }
+    else if (fine) Conta.segna(fine.bid)
+    if (S.loop && fine) Conta.nuovo(fine)  // ogni giro in loop è un ascolto
     if (S.loop) { A.currentTime = 0; A.play(); return }
     if (S.casuale || S.i < S.coda.length - 1) prossimo()
     else ridisegna()
@@ -2348,6 +2438,20 @@ document.addEventListener('click', async e => {
         }
         return
       case 'suona': return suonaBrano(bRiga.id)
+      case 'suona-h': {  // Home: la coda è la lista da cui parti (recenti o più ascoltati)
+        const [ctx, id] = arg.split(':'), bid = +id, c = S.coda[S.i]
+        if (c && c.bid === bid) return A.paused ? A.play() : A.pause()
+        return suonaContesto(ctx, bid)
+      }
+      case 'commento-h': {  // un commento nuovo: parte il brano da quel minuto, e il commento è letto
+        const m = (S.lib.commenti_nuovi || []).find(x => x.id === +arg)
+        if (!m) return
+        segnaLetti([m.id])
+        if (m.secondi != null) S.saltaDopo = m.secondi
+        suonaBrano(m.brano_id, m.versione_id)
+        return ridisegna()
+      }
+      case 'letti-tutti': segnaLetti((S.lib.commenti_nuovi || []).map(m => m.id)); return ridisegna()
       case 'apri': return telefono() ? menuBrano(0, 0, bRiga.id) : apriBrano(bRiga.id)  // sul telefono ⋯ apre le azioni dal basso
       case 'cuore': return cuore(arg ? +arg : bRiga.id)
       case 'chiudi': S.pann = null; return ridisegna()
@@ -2393,14 +2497,14 @@ document.addEventListener('click', async e => {
         if (S.coda[S.i]?.pid === pid) { A.pause(); A.removeAttribute('src'); S.coda = []; S.i = -1 }
         if (S.pann && S.perBrano.get(S.pann.bid)?.progetto_id === pid) S.pann = null
         await caricaLib()
-        location.hash = '#/'
+        location.hash = '#/libreria'  // dopo un'eliminazione si torna ai Progetti, non alla Home
         return
       }
       case 'elimina-cartella':
         if (!confirm('Eliminare la cartella? I progetti dentro restano nella libreria.')) return
         await api('DELETE', `/api/cartelle/${arg}`)
         await caricaLib()
-        location.hash = '#/'
+        location.hash = '#/libreria'
         return
       // dal pannello
       case 'nuova-versione': return scegliAudio(false, f => caricaVersione(pb.id, f[0]))
@@ -2560,8 +2664,9 @@ $('#pl-commenta').innerHTML = IC.commento
 $('#pl-commenta').addEventListener('click', e => { e.stopPropagation(); finestraCommento() })
 $('#pl-cuore').innerHTML = IC.cuore
 const schede = $$('#schede a span')
-schede[0].innerHTML = IC.libreria
-schede[1].innerHTML = IC.condivisi
+schede[0].innerHTML = IC.casaTab
+schede[1].innerHTML = IC.libreria
+schede[2].innerHTML = IC.condivisi
 let volIniziale = 1
 try { const v = localStorage.getItem('inediti-volume'); if (v !== null) volIniziale = +v } catch {}
 volume(volIniziale)
@@ -2686,7 +2791,7 @@ function applicaTema() {
   cl.toggle('tema-player-alto', disp.player === 'alto')
   cl.toggle('tema-progetti-griglia', disp.progetti === 'griglia')
   cl.toggle('tema-compatta', disp.densita === 'compatta')
-  const tab = document.querySelector('#schede a[data-scheda=""]')
+  const tab = document.querySelector('#schede a[data-scheda="libreria"]')
   if (tab && tab.lastChild) tab.lastChild.textContent = 'Progetti'  // barra in basso fissa (12/12, Matteo): il tema non cambia più il nome della scheda
   if (typeof disegnaPagina === 'function' && S.lib) disegnaPagina()
   let css = document.getElementById('tema-css')
@@ -2896,6 +3001,8 @@ const nCommenti = n => n === 1 ? '1 commento' : n + ' commenti'
 async function commentiArtisti() {
   if (S.ospite || !Ospiti.attivo() || Archivio.senzaRete) return
   const nuovi = await Ospiti.importa().catch(() => [])
+  // dopo i commenti (il link è già registrato): i totali anonimi degli ascolti dai link, per la Home
+  Ospiti.ascolti().then(a => { S.ascoltiLink = a; if (!S.ospite && rotta().vista === '') ridisegna() }, () => {})
   if (!nuovi.length) return
   const nomi = [...new Set(nuovi.map(x => x.nome))], progetti = [...new Set(nuovi.map(x => x.progetto))]
   avviso(`${nuovi.length === 1 ? 'Nuovo commento' : nuovi.length + ' commenti nuovi'} di ${nomi.join(', ')} su ${progetti.join(', ')}`)
