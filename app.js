@@ -784,7 +784,7 @@ function pagLibreria() {
     lista = `<div class="prog-lista">${rigaPref}${tutti.map(rigaProgetto).join('')}${nuovoProgettoRiga()}</div>`
   }
   return `<div class="pagina sopra senza-titolo">
-    <button class="zona-auto" data-az="carica-auto">${IC.piuCerchio}<span><b>Carica bounce</b><small>Li metto io nel progetto giusto, leggendo il nome</small></span></button>
+    <button class="zona-auto" data-az="carica-auto">${IC.piuCerchio}<span><b>Carica bounce</b></span></button>  <!-- solo il titolo (15/12 notte, Matteo) -->
     ${rigaFiltri()}
     ${lista}</div>`
 }
@@ -884,6 +884,8 @@ function pagProgetto(arg) {
 
 function pagAscolta() {
   const p = S.lib.progetti[0], brani = braniDi(p.id), col = coloreDi(p)
+  // ingranaggio (lingua) solo per chi apre il link senza account: chi è collegato o in ascolto ha già le sue impostazioni (15/12 notte)
+  const gearOspite = !Dbx.collegato() && !Ascolto.attivo()
   // un produttore con In Place collegato può tenerlo nei suoi "Condivisi" (12/12)
   // chi è in "solo ascolto" (autori, artisti) li tiene sul dispositivo; chi apre un link e basta può iniziare a farlo da qui
   const asc = Ascolto.attivo(), mio = Dbx.collegato() || asc
@@ -897,7 +899,7 @@ function pagAscolta() {
         <div class="meta">${p.artista ? `<b>${esc(p.artista)}</b> • ` : ''}<span>${nBrani(brani.length)}${p.durata ? ', ' + minuti(p.durata) : ''}</span></div>${statoMio}</div>
     </section>
     <div class="dopo-testa" style="--c:${col}">
-      ${`<div class="azioni"><button class="ic imp-ascolto" data-az="impostazioni-ascolto" title="Impostazioni">${IC.ingranaggio}</button>${p.scaricabile ? `<button class="ic" data-az="scarica-tutti" title="Scarica tutti i brani">${IC.scarica}</button>` : ''}${brani.length > 1 ? tastoOrdine(p.ordine_brani, 'ordine-ospite', ORDINI_OSPITE(brani)) : ''}</div>`}  <!-- via il play grande (12/12, Matteo): si tocca il brano -->
+      ${gearOspite || p.scaricabile || brani.length > 1 ? `<div class="azioni">${gearOspite ? `<button class="ic imp-ascolto" data-az="impostazioni-ascolto" title="Impostazioni">${IC.ingranaggio}</button>` : ''}${p.scaricabile ? `<button class="ic" data-az="scarica-tutti" title="Scarica tutti i brani">${IC.scarica}</button>` : ''}${brani.length > 1 ? tastoOrdine(p.ordine_brani, 'ordine-ospite', ORDINI_OSPITE(brani)) : ''}</div>` : ''}  <!-- via il play grande (12/12, Matteo): si tocca il brano -->
       ${tracklist(brani)}
       <p class="nota-ospite">Brani inediti condivisi con In Place. ${p.scaricabile ? 'Puoi scaricarli per te' : 'Sono qui per l’ascolto'}: non girare il link e non diffonderli senza il permesso dell’autore. Chi te li ha mandati vede quante volte vengono ascoltati, in forma anonima. <a href="privacy.html" target="_blank" rel="noopener">Privacy e segnalazioni</a></p>
     </div>`
