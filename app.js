@@ -962,10 +962,6 @@ function pannello() {
       </div>
       <button class="btn" data-az="analizza" ${v.audio ? '' : 'disabled'} title="Stima BPM e tonalità dall'audio">Analizza l'audio</button>
     </div>
-    <div class="carta crediti"><h3>Credits<button class="btn" data-az="crediti-brano" title="Esporta i credits in PDF, per la distribuzione">PDF</button></h3>
-      ${(() => { const art = b.artista || x.interprete || p.artista || '', cr = creditiDi(b, x)
-        return `${art ? `<div class="cr-riga"><a href="#/progetto/${p.id}">${esc(art)}</a><small>Artista principale</small></div>` : ''}${cr.map(c => `<div class="cr-riga"><a href="#/autore/${encodeURIComponent(norm(c.n))}">${esc(c.n)}</a><small>${esc(ruoliScritti(c))}</small></div>`).join('')}${cr.length ? '' : `<p class="muted cr-vuoto">Autori, produttore, musicisti, mix e master: aggiungili con la matita</p>`}` })()}
-    </div>
     <div class="carta"><h3>Commenti · ${esc(v.etichetta)}</h3>
       <div class="commenti">${v.commenti.length ? v.commenti.map(m => `
         <div class="commento" data-c="${m.id}">
@@ -978,6 +974,10 @@ function pannello() {
         <label class="chk"><input type="checkbox" name="a_tempo" ${suonaQuesta ? 'checked' : ''} ${v.audio ? '' : 'disabled'}> al minuto <b data-ora-commento>${tempo(suonaQuesta ? A.currentTime : 0)}</b></label>
         <div class="fila-c"><input name="testo" placeholder="Scrivi un commento" autocomplete="off"><button class="btn pieno">Invia</button></div>
       </form>
+    </div>
+    <div class="carta crediti"><h3>Credits<button class="btn" data-az="crediti-brano" title="Esporta i credits in PDF, per la distribuzione">PDF</button></h3>
+      ${(() => { const art = b.artista || x.interprete || p.artista || '', cr = creditiDi(b, x)
+        return `${art ? `<div class="cr-riga"><a href="#/progetto/${p.id}">${esc(art)}</a><small>Artista principale</small></div>` : ''}${cr.map(c => `<div class="cr-riga"><a href="#/autore/${encodeURIComponent(norm(c.n))}">${esc(c.n)}</a><small>${esc(ruoliScritti(c))}</small></div>`).join('')}${cr.length ? '' : `<p class="muted cr-vuoto">Autori, produttore, musicisti, mix e master: aggiungili con la matita</p>`}` })()}
     </div>
     <div class="carta"><h3>Testo</h3>
       <textarea class="campo" data-brano="nota" rows="8" placeholder="Il testo del brano">${esc(b.nota)}</textarea>
@@ -2139,30 +2139,83 @@ async function modificaBrano(bid) {
   ricarica()
 }
 
-// PDF dei credits (15/12, Matteo: "per consegnare alla distribuzione i crediti corretti"): un foglio pulito, si stampa
-// o si salva come PDF dal browser. Un brano dal pannello, o tutti i brani di un progetto dal suo menu ⋯
-function stampaCrediti(brani, titolo) {
-  const righe = brani.map(b => {
-    const x = S.info.get(b.id) || scomponi(b.titolo), cr = creditiDi(b, x), art = b.artista || x.interprete || artistaDi(S.perId.get(b.progetto_id))
-    const gruppo = (t, l) => l.length ? `<h3>${t}</h3><table>${l.map(c => `<tr><td>${esc(c.n)}</td><td>${esc(c.r)}</td></tr>`).join('')}</table>` : ''
-    const di = ks => cr.filter(c => c.r.some(r => ks.includes(r))).map(c => ({ n: c.n, r: c.r.filter(r => ks.includes(r)).map(r => r === 'musicista' && c.s ? c.s : NOMI_RUOLI[r]).join(', ') }))
-    return `<section><h2>${esc(x.nome)}</h2><p class="art">${esc(art)}</p>
-      ${gruppo('Interpreti', [...(art ? [{ n: art, r: 'Artista principale' }] : []), ...di(['musicista'])])}
-      ${gruppo('Scrittura', di(['compositore', 'paroliere']))}
-      ${gruppo('Produzione e tecnica', di(['produttore', 'mix', 'master']))}
-      ${cr.length ? '' : '<p class="vuoto">Nessun credit inserito</p>'}</section>`
-  }).join('')
-  let f = $('#foglio-stampa')
-  if (!f) { f = document.createElement('div'); f.id = 'foglio-stampa'; document.body.append(f) }
+// PDF dei credits (15/12, Matteo: "solo il download di un pdf", niente stampa): il PDF si scrive qui, a mano, senza librerie.
+// A4, Helvetica (font standard dei PDF, niente da incorporare), testo in WinAnsi (lettere accentate comprese).
+// Un brano dal pannello, o tutti i brani di un progetto dal suo menu ⋯
+const LARGHEZZE_HELV = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,
+  1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,
+  333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584]
+const WINANSI = { '€': 128, '‚': 130, '„': 132, '…': 133, '‘': 145, '’': 146, '“': 147, '”': 148, '•': 149, '–': 150, '—': 151 }
+const winAnsi = s => [...String(s)].map(c => { const n = c.codePointAt(0); return n < 128 || (n >= 160 && n < 256) ? c : WINANSI[c] ? String.fromCharCode(WINANSI[c]) : (c.normalize('NFD')[0].codePointAt(0) < 128 ? c.normalize('NFD')[0] : '?') }).join('')
+const larghezza = (s, pt, grassetto) => [...winAnsi(s)].reduce((t, c) => { const n = c.charCodeAt(0); return t + (n >= 32 && n <= 126 ? LARGHEZZE_HELV[n - 32] : 556) }, 0) * pt / 1000 * (grassetto ? 1.06 : 1)
+const taglia = (s, pt, max, g) => { s = String(s); if (larghezza(s, pt, g) <= max) return s; while (s && larghezza(s + '…', pt, g) > max) s = s.slice(0, -1); return s + '…' }
+function pdfCrediti(brani, titolo) {
+  const W = 595, H = 842, M = 50, COL = 300, pagine = []
+  let ops = [], y = H - M
+  const testo = (s, x, yy, pt, g = false, grigio = 0) => ops.push(`${grigio} g BT /${g ? 'F2' : 'F1'} ${pt} Tf ${x.toFixed(1)} ${yy.toFixed(1)} Td (${winAnsi(s).replace(/[\\()]/g, '\\$&')}) Tj ET`)
+  const linea = (yy, spessore = 0.5, grigio = 0.88) => ops.push(`${grigio} G ${spessore} w ${M} ${yy.toFixed(1)} m ${W - M} ${yy.toFixed(1)} l S`)
+  const nuovaPagina = () => { pagine.push(ops.join('\n')); ops = []; y = H - M }
+  const spazio = h => { if (y - h < M) nuovaPagina() }
   const oggi = new Date().toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })
-  f.innerHTML = `<header><b>Credits</b><span>${esc(titolo)}</span><small>${oggi}</small></header>${righe}`
-  const prima = document.title
-  document.title = `Credits - ${titolo}`  // diventa il nome del PDF
-  document.body.classList.add('stampa-crediti')
-  const fine = () => { document.body.classList.remove('stampa-crediti'); document.title = prima; window.removeEventListener('afterprint', fine) }
-  window.addEventListener('afterprint', fine)
-  if (IN_APP) { window.__fineStampa = fine; allApp({ tipo: 'stampa', titolo: document.title }) }  // l'app stampa col foglio di iOS
-  else setTimeout(() => { window.print(); setTimeout(fine, 1000) }, 50)
+  testo('Credits', M, y - 20, 22, true)
+  const dopoC = M + larghezza('Credits', 22, true) + 14
+  testo(taglia(titolo, 13, W - M - dopoC - 20 - larghezza(oggi, 9), false), dopoC, y - 20, 13)
+  testo(oggi, W - M - larghezza(oggi, 9), y - 18, 9, false, 0.45)
+  y -= 32; linea(y, 1.5, 0); y -= 26
+  for (const b of brani) {
+    const x = S.info.get(b.id) || scomponi(b.titolo), cr = creditiDi(b, x), art = b.artista || x.interprete || artistaDi(S.perId.get(b.progetto_id))
+    const di = ks => cr.filter(c => c.r.some(r => ks.includes(r))).map(c => [c.n, c.r.filter(r => ks.includes(r)).map(r => r === 'musicista' && c.s ? c.s : NOMI_RUOLI[r]).join(', ')])
+    const gruppi = [['INTERPRETI', [...(art ? [[art, 'Artista principale']] : []), ...di(['musicista'])]],
+      ['SCRITTURA', di(['compositore', 'paroliere'])], ['PRODUZIONE E TECNICA', di(['produttore', 'mix', 'master'])]].filter(g => g[1].length)
+    // un brano non si spezza tra due pagine, se ci sta in una
+    const alto = 24 + gruppi.reduce((t, g) => t + 20 + g[1].length * 20, 0) + 28
+    spazio(Math.min(alto, H - 2 * M))
+    testo(taglia(x.nome, 15, W - 2 * M, true), M, y, 15, true); y -= 16
+    if (art) { testo(taglia(art, 10, W - 2 * M), M, y, 10, false, 0.35); y -= 8 }
+    for (const [nome, righe] of gruppi) {
+      spazio(40)
+      y -= 14; testo(nome, M, y, 7.5, true, 0.5); y -= 6
+      for (const [n, r] of righe) {
+        spazio(20)
+        y -= 14
+        testo(taglia(n, 10, COL - M - 12, true), M, y, 10, true)
+        testo(taglia(r, 10, W - M - COL), COL, y, 10)
+        y -= 6; linea(y)
+      }
+    }
+    if (!cr.length && !art) { y -= 14; testo('Nessun credit inserito', M, y, 10, false, 0.5) }
+    y -= 28
+  }
+  pagine.push(ops.join('\n'))
+  // gli oggetti: 1 catalogo, 2 pagine, 3 e 4 font, poi pagina + contenuto per ogni pagina
+  const ogg = ['<< /Type /Catalog /Pages 2 0 R >>',
+    `<< /Type /Pages /Kids [${pagine.map((_, i) => `${5 + i * 2} 0 R`).join(' ')}] /Count ${pagine.length} >>`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>']
+  for (let i = 0; i < pagine.length; i++) {
+    ogg.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6 + i * 2} 0 R >>`)
+    ogg.push(`<< /Length ${pagine[i].length} >>\nstream\n${pagine[i]}\nendstream`)
+  }
+  let out = '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n'
+  const pos = []
+  ogg.forEach((o, i) => { pos.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n` })
+  const xref = out.length
+  out += `xref\n0 ${ogg.length + 1}\n0000000000 65535 f \n${pos.map(p => String(p).padStart(10, '0') + ' 00000 n \n').join('')}`
+  out += `trailer\n<< /Size ${ogg.length + 1} /Root 1 0 R /Info << /Title (${winAnsi('Credits - ' + titolo).replace(/[\\()]/g, '\\$&')}) /Producer (In Place) >> >>\nstartxref\n${xref}\n%%EOF\n`
+  return Uint8Array.from(out, c => c.charCodeAt(0))
+}
+function scaricaCrediti(brani, titolo) {
+  const dati = pdfCrediti(brani, titolo), nome = `Credits - ${titolo}`.replace(/[\\/:*?"<>|]/g, '').trim() + '.pdf'
+  if (IN_APP) {  // nell'app: il foglio di iOS per salvarlo su File o mandarlo
+    let bin = ''
+    for (let i = 0; i < dati.length; i += 0x8000) bin += String.fromCharCode.apply(null, dati.subarray(i, i + 0x8000))
+    return allApp({ tipo: 'pdf', nome, dati: btoa(bin) })
+  }
+  const u = URL.createObjectURL(new Blob([dati], { type: 'application/pdf' }))
+  const a = Object.assign(document.createElement('a'), { href: u, download: nome })
+  document.body.append(a); a.click(); a.remove()
+  setTimeout(() => URL.revokeObjectURL(u), 60e3)
+  avviso('PDF dei credits scaricato')
 }
 
 function scegliDestinazione(files) {
@@ -2772,7 +2825,7 @@ document.addEventListener('click', async e => {
         try { await revocaCondivisioneAutore(rotta().arg); avviso('Condivisione interrotta') } catch (e) { sbaglio(e) }
         return ricarica()
       case 'aggiungi': return scegliAudio(true, f => caricaBrani(pid, f))
-      case 'crediti-progetto': return braniDi(pid).length ? stampaCrediti(braniDi(pid), S.perId.get(pid).titolo) : avviso('Nessun brano nel progetto', true)
+      case 'crediti-progetto': return braniDi(pid).length ? scaricaCrediti(braniDi(pid), S.perId.get(pid).titolo) : avviso('Nessun brano nel progetto', true)
       case 'fissa': await api('PATCH', `/api/progetti/${pid}`, { fissato: S.perId.get(pid).fissato ? 0 : 1 }); return ricarica()
       case 'colore': await api('PATCH', `/api/progetti/${pid}`, { sfondo: (S.perId.get(pid).sfondo % 10) + 1 }); return ricarica()
       case 'cover': $('#scegli-cover').value = ''; return $('#scegli-cover').click()
@@ -2818,7 +2871,7 @@ document.addEventListener('click', async e => {
         return ricarica()
       }
       case 'modifica-brano': return modificaBrano(pb.id)
-      case 'crediti-brano': return stampaCrediti([S.perBrano.get(pb.id) || pb], scomponi(pb.titolo).nome)
+      case 'crediti-brano': return scaricaCrediti([S.perBrano.get(pb.id) || pb], scomponi(pb.titolo).nome)
       case 'analizza': {
         const v = pb.versioni.find(x => x.id === pb.versione_attiva)
         t.disabled = true
