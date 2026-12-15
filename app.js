@@ -1278,8 +1278,13 @@ function suonaBrano(bid, vid = null) {
 
 async function vai(i) {
   if (i < 0 || i >= S.coda.length) return
+  const prima = S.coda[S.i]
   S.i = i
   const c = S.coda[i]
+  // il pannello a destra segue il brano in ascolto (15/12, Matteo): se mostrava quello di prima passa al nuovo,
+  // ma non mentre scrivi lì dentro (un commento, il testo)
+  const inPann = document.activeElement && document.activeElement.closest?.('#pannello') && campoAttivo()
+  if (!S.ospite && S.pann && prima && S.pann.bid === prima.bid && c.bid !== prima.bid && !inPann) apriBrano(c.bid, true)
   Avvio.sveglia()  // siamo ancora dentro il tocco: iOS lascia partire Web Audio solo così
   Avvio.ferma()
   segnaAscolto(c.pid)
@@ -3279,7 +3284,7 @@ async function impostazioni() {
       <div class="imp"><b>Sul dispositivo</b><small>${nOff ? `${nOff === 1 ? '1 brano' : nOff + ' brani'} offline · ` : 'Niente offline · '}${(spazio / 1e6).toFixed(spazio > 1e9 ? 0 : 1)} MB usati</small>
         ${nOff ? '<button class="btn" data-togli-tutto>Togli tutti i download</button>' : ''}</div>
       <div class="imp"><b>Colore</b>
-        <div class="imp-colori">${(temaAttivo()?.colori.accento ? [['tema', 'Del tema', temaAttivo().colori.accento], ...ACCENTI] : ACCENTI).map(([k, t, c]) => `<button data-imp="colore" data-val="${k}" class="${k === Imp.get('colore', 'bianco') ? 'on' : ''}" style="--col:${c}" title="${t}" aria-label="${t}"></button>`).join('')}<button data-imp="colore" data-val="adattivo" class="adattivo ${Imp.get('colore', 'bianco') === 'adattivo' ? 'on' : ''}" title="Adattivo: prende il colore della copertina di quello che suoni" aria-label="Adattivo"></button></div>
+        <div class="imp-colori">${(temaAttivo()?.colori.accento ? [['tema', 'Del tema', temaAttivo().colori.accento], ...ACCENTI] : ACCENTI).map(([k, t, c]) => `<button data-imp="colore" data-val="${k}" class="${k === Imp.get('colore', 'bianco') ? 'on' : ''}" style="--col:${c}" title="${t}" aria-label="${t}"></button>`).join('')}<button data-imp="colore" data-val="adattivo" class="adattivo ${Imp.get('colore', 'bianco') === 'adattivo' ? 'on' : ''}" style="--col2:${Adattivo.colore !== '#F2F2F2' ? Adattivo.colore : '#FFD23F'}" title="Adattivo: prende il colore della copertina di quello che suoni" aria-label="Adattivo"></button></div>
         <small>${Imp.get('colore', 'bianco') === 'adattivo' ? 'Adattivo: bianco, e quando suoni un brano prende il colore della copertina del suo progetto (l’ultimo cerchio).' : 'Il colore di tasti, brano in ascolto e waveform. L’ultimo cerchio è Adattivo: prende il colore della copertina di quello che suoni.'} Vale per questo dispositivo.</small></div>
       <div class="imp"><b>Tema</b>
         <div class="imp-scelta imp-temi">

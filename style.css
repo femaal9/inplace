@@ -1166,6 +1166,7 @@ body.tema-copertina-grande .testa .avatar { border-radius: 50%; font-size: 84px;
 .cr-vuoto { margin: 4px 0 0; font-size: 13px; }
 @media (max-width: 760px) { .sc-file .sc-cr-strum { font-size: 16px; height: 36px; } }  /* sotto i 16px iPhone ingrandisce la pagina */
 /* colore Adattivo (15/12): il bottone è un arcobaleno; la casetta della Home prende il colore scelto */
-.imp-colori button.adattivo { background: conic-gradient(from 200deg, #FFD23F, #FF6B9A, #B79CFF, #5EC8FF, #2EC4B6, #FFD23F); }
+/* metà bianco (com'è di base) e metà il colore che prende dalla copertina (giallo finché non suona niente) */
+.imp-colori button.adattivo { background: linear-gradient(135deg, #F2F2F2 0 50%, var(--col2) 50% 100%); }
 #vai-home.on, #vai-home.on:hover { color: var(--acc); }
 #schede a.on span { color: var(--acc); }
