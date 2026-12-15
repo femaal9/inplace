@@ -555,7 +555,6 @@ function disegnaPagina() {
     autore: pagAutore, preferiti: pagPreferiti, condivisi: pagCondivisi, cartella: pagCartella }[vista] || pagHome
   $('#principale').innerHTML = pag(arg)
   $('#vai-home').classList.toggle('on', vista === '')
-  $('#lato-home').classList.toggle('on', vista === '' && !S.ospite)
   const scheda = ['cerca', 'progetti', 'libreria', 'progetto', 'autore', 'preferiti', 'cartella'].includes(vista) ? 'libreria' : vista === 'ascolta' ? 'condivisi' : vista
   $$('#schede a').forEach(a => a.classList.toggle('on', a.dataset.scheda === scheda))  // 15/12: Home · Progetti · Condivisi
   // si preparano i primi 10 s dei primi brani della pagina (uno alla volta, dal primo)
@@ -624,7 +623,10 @@ function pagHomeClassica() {
 // HOME con la casetta (15/12, Matteo): l'app si apre qui. Commenti nuovi degli artisti, ascoltati di recente, più ascoltati.
 // Un brano conta come ascoltato dopo 30 s (vedi Conta); i numeri partono dal 15/12
 const braniRecenti = () => S.lib.brani.filter(b => b.ascoltato).sort((a, b) => b.ascoltato - a.ascoltato).slice(0, 8)
-const braniTop = () => S.lib.brani.filter(b => b.ascolti).sort((a, b) => b.ascolti - a.ascolti || b.ascoltato - a.ascoltato).slice(0, 10)
+// "Più ascoltati" (15/12, Matteo: "capire quali demo vengono ascoltate di più, non mi interessa da chi"): i tuoi ascolti + quelli dal link
+const dalLink = bid => { const a = (S.ascoltiLink || []).find(x => x.brano_id === bid); return a ? a.volte : 0 }
+const totAscolti = b => (b.ascolti || 0) + dalLink(b.id)
+const braniTop = () => S.lib.brani.filter(b => totAscolti(b)).sort((a, b) => totAscolti(b) - totAscolti(a) || (b.ascoltato || 0) - (a.ascoltato || 0)).slice(0, 10)
 const nAscolti = n => n === 1 ? '1 ascolto' : `${n} ascolti`
 function rigaHome(b, ctx, destra, i = null, sottoHtml = null) {
   const p = S.perId.get(b.progetto_id), x = S.info.get(b.id), c = S.coda[S.i], ora = c && c.bid === b.id, suona = ora && !A.paused
@@ -660,7 +662,7 @@ function pagHome() {
     ${comHtml}
     ${linkHtml}
     ${rec.length ? `<div class="sezione-t"><h2>Ascoltati di recente</h2></div><div class="h-lista">${rec.map(b => rigaHome(b, 'recenti', quando(b.ascoltato))).join('')}</div>` : ''}
-    ${top.length ? `<div class="sezione-t"><h2>Più ascoltati</h2></div><div class="h-lista">${top.map((b, i) => rigaHome(b, 'top', nAscolti(b.ascolti), i)).join('')}</div>` : ''}
+    ${top.length ? `<div class="sezione-t"><h2>Più ascoltati</h2></div><div class="h-lista">${top.map((b, i) => rigaHome(b, 'top', `${nAscolti(totAscolti(b))}${dalLink(b.id) ? `<small>${dalLink(b.id)} dal link</small>` : ''}`, i)).join('')}</div>` : ''}
     ${vuoto}</div>`
 }
 // i commenti degli artisti si segnano letti (sul brano aperto o tutti dalla Home)
@@ -2651,7 +2653,6 @@ $('#lib-piu').addEventListener('click', e => {
 $('#vai-home').innerHTML = IC.casa
 $('#ic-cerca').innerHTML = IC.cerca
 $('#ic-libreria').innerHTML = IC.libreria
-$('#ic-home').innerHTML = IC.casaTab  // Home da computer (15/12, Matteo): in cima alla colonna, sopra Libreria
 $('#lib-piu').innerHTML = IC.piu
 $('#indietro').innerHTML = IC.indietro
 $('#ic-carica').innerHTML = IC.piuCerchio
@@ -2905,8 +2906,11 @@ async function impostazioni() {
 }
 
 // tornando sull'app (altra scheda, telefono riaperto): se un altro dispositivo ha cambiato qualcosa, si ricarica
+let nascostaDa = 0
 document.addEventListener('visibilitychange', async () => {
-  if (document.hidden) return
+  if (document.hidden) { nascostaDa = Date.now(); return }
+  // riaperta dopo più di 30 minuti (sul telefono l'app resta in memoria): si riparte dalla Home, come aprendola (15/12)
+  if (!S.ospite && nascostaDa && Date.now() - nascostaDa > 30 * 60e3 && rotta().vista !== 'ascolta' && !$('.modale')) location.hash = '#/'
   if (S.ospite) { commentiOspite(); return aggiornaOspite() }
   if (!Dbx.collegato()) return
   if (await Archivio.cambiataAltrove()) { await ricarica(); Off.sincronizza() }
@@ -2985,6 +2989,8 @@ window.addEventListener('beforeunload', e => {
 
 // link d'ascolto nuovi: ?a=DATI (vedi attivaCondivisione); dentro l'app si usa sempre #/ascolta/DATI
 { const a = new URLSearchParams(location.search).get('a'); if (a) history.replaceState(null, '', location.origin + location.pathname + '#/ascolta/' + a) }
+// In Place si apre sempre sulla Home (15/12, Matteo), anche da un preferito o dall'ultima pagina; i link d'ascolto no
+{ const v = (location.hash.match(/^#\/(\w*)/) || [])[1] || ''; if (v && v !== 'ascolta') history.replaceState(null, '', location.pathname + location.search + '#/') }
 ;(async () => {
   try { if (await Dbx.ritorno()) avviso('Dropbox collegato') } catch (e) { sbaglio(e) }
   await Off.init()
