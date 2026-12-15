@@ -240,11 +240,10 @@ const alfabetico = (a, b) => S.info.get(a.id).nome.localeCompare(S.info.get(b.id
 const braniDi = pid => S.lib.brani.filter(b => b.progetto_id === pid)
   .sort(confrontoBrani(modoOrdine(S.perId.get(pid)), b => b.aggiornato || b.creato || 0, alfabetico))
 // "Ordina per" dei brani (15/12, Matteo): nei progetti si salva col progetto; nella pagina di un autore vale per il dispositivo
-const ORDINI_BRANI = { personale: 'Personalizzato', alfabetico: 'Alfabetico', recenti: 'Aggiunti di recente', vecchi: 'Aggiunti per primi',
-  aggiornati: 'Versione più recente', ascoltati: 'Più ascoltati' }
-const modoAutori = () => ORDINI_BRANI[memo.get('inplace-ordine-autori')] ? memo.get('inplace-ordine-autori') : 'alfabetico'
+const ORDINI_BRANI = { personale: 'Personalizzato', alfabetico: 'Alfabetico', recenti: 'Più recenti', vecchi: 'Più vecchi', ascoltati: 'Più ascoltati' }
+const modoAutori = () => { const m = memo.get('inplace-ordine-autori'); return m === 'aggiornati' ? 'recenti' : ORDINI_BRANI[m] ? m : 'alfabetico' }
 const ordinaAutore = brani => brani.slice().sort(confrontoBrani(modoAutori(), b => b.aggiornato || b.creato || 0, alfabetico))
-const tastoOrdine = (modo, az) => `<button class="lib-ordine ordine-brani" data-az="${az}" title="Ordina i brani per">${esc(ORDINI_BRANI[modo])}${IC.ordine}</button>`
+const tastoOrdine = (modo, az) => (modo = modo === 'aggiornati' ? 'recenti' : modo, `<button class="lib-ordine ordine-brani" data-az="${az}" title="Ordina i brani per">${esc(ORDINI_BRANI[modo])}${IC.ordine}</button>`)
 const preferiti = () => S.lib.brani.filter(b => b.preferito).sort((a, b) => (b.preferito_il || 0) - (a.preferito_il || 0))
 // ordine della libreria (25/10, Matteo): ultimi ascoltati, alfabetico o personalizzato. I fissati restano sempre in cima
 const ORDINI = { ascoltati: 'Ultimi ascoltati', alfabetico: 'Alfabetico', personale: 'Personalizzato' }
@@ -2482,7 +2481,7 @@ document.addEventListener('click', async e => {
       case 'ordine-brani': case 'ordine-autore': {
         e.preventDefault()
         const r = t.getBoundingClientRect(), prog = az === 'ordine-brani'
-        const ora = prog ? modoOrdine(S.perId.get(pid)) : modoAutori()
+        const ora = (m => m === 'aggiornati' ? 'recenti' : m)(prog ? modoOrdine(S.perId.get(pid)) : modoAutori())
         return menu(r.left, r.bottom + 6, [{ titoletto: 'Ordina per' }, ...Object.entries(ORDINI_BRANI).filter(([k]) => prog || k !== 'personale')
           .map(([k, testo]) => ({ testo, az: prog ? 'ordina-brani' : 'ordina-autore', arg: k, on: ora === k }))], prog ? { pid } : {})
       }

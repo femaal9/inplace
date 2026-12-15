@@ -637,9 +637,10 @@ function confrontoBrani(modo, agg, alfa = perTitolo) {
   const t = (x, y) => alfa(x, y)
   return {
     personale: (a, b) => a.ordine - b.ordine || a.id - b.id,
-    recenti: (a, b) => (b.creato || 0) - (a.creato || 0) || b.id - a.id,
-    vecchi: (a, b) => (a.creato || 0) - (b.creato || 0) || a.id - b.id,
-    aggiornati: (a, b) => agg(b) - agg(a) || t(a, b),
+    // recenti/vecchi (15/12, Matteo): conta l'ultima versione caricata, non quando è nato il brano. 'aggiornati' (vecchio nome) = recenti
+    recenti: (a, b) => agg(b) - agg(a) || b.id - a.id,
+    aggiornati: (a, b) => agg(b) - agg(a) || b.id - a.id,
+    vecchi: (a, b) => agg(a) - agg(b) || a.id - b.id,
     ascoltati: (a, b) => (b.ascolti || 0) - (a.ascolti || 0) || t(a, b),
   }[modo] || t
 }
