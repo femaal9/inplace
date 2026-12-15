@@ -381,7 +381,7 @@ function vistaLibreria() {
     return { id: b.id, progetto_id: b.progetto_id, titolo: b.titolo, artista: b.artista || '', ordine: b.ordine, creato: b.creato, preferito: b.preferito ? 1 : 0,
       preferito_il: b.preferito_il, versione_id: v.id, etichetta: v.etichetta, stato: v.stato || null, bpm: v.bpm, bpm_auto: v.bpm_auto, tonalita: v.tonalita,
       tonalita_auto: v.tonalita_auto, durata: v.durata, audio: v.path ? 1 : 0, nver: nver.get(b.id) || 0, ncom: ncom.get(v.id) || 0,
-      ascolti: b.ascolti || 0, ascoltato: b.ascoltato || 0, aggiornato: ultima.get(b.id) || b.creato || 0 }
+      ascolti: b.ascolti || 0, ascoltato: b.ascoltato || 0, aggiornato: ultima.get(b.id) || b.creato || 0, produttore: b.produttore || '' }
   }).sort((a, b) => a.progetto_id - b.progetto_id || a.ordine - b.ordine || a.id - b.id)
   const progetti = l.progetti.map(p => {
     const bs = brani.filter(b => b.progetto_id === p.id)
@@ -509,7 +509,7 @@ const ROTTE = {
       const x = l.brani.find(y => y.id === n)
       if (!x) return
       if ('preferito' in d) { x.preferito = d.preferito ? 1 : 0; x.preferito_il = d.preferito ? quando : null }
-      for (const k of ['titolo', 'artista', 'nota', 'versione_attiva']) if (k in d) x[k] = d[k]
+      for (const k of ['titolo', 'artista', 'produttore', 'nota', 'versione_attiva']) if (k in d) x[k] = d[k]
       if (nuovoP !== p) {
         // l'artista segue lo spostamento, se era quello del vecchio progetto (o mancava); se l'aveva scritto Matteo, resta
         if (!('artista' in d) && (!x.artista || chiaveNome(x.artista) === chiaveNome(artistaDi(p)))) x.artista = artistaDi(nuovoP)
@@ -622,10 +622,10 @@ async function nuovoBranoDropbox(pid, file, progresso) {
   return { brano_id: bid, versione_id: vid, blob }
 }
 
-async function nuovaVersioneDropbox(bid, file, progresso) {
+async function nuovaVersioneDropbox(bid, file, progresso, scheda = null) {
   const b = trova('brani', bid), p = trova('progetti', b.progetto_id)
   const { blob, ext } = await preparaAudio(file)
-  const info = leggiNomeFile(file.name)  // "... MASTER V3": versione e stato dal nome, se ci sono
+  const info = scheda || leggiNomeFile(file.name)  // "... MASTER V3": versione e stato dal nome, se ci sono; o dalla scheda di caricamento
   const etichetta = info.versione || 'V' + (L().versioni.filter(v => v.brano_id === bid).length + 1)
   const stato = info.stato
   const m = await Dbx.carica(`${cartellaBrano(p.titolo, b.titolo)}/${nomeVersione(etichetta, stato)}.${ext}`, blob, { progresso })
@@ -690,7 +690,8 @@ function leggiNomeFile(nome, artistiNoti = []) {
   let autori = ''
   const par = s.match(/\s*(\([^()]*\))$/)
   if (par && s.slice(0, par.index).includes(' - ')) { autori = ' ' + par[1]; s = s.slice(0, par.index).trim() }
-  let artista = '', titolo = s
+  let artista = '', titolo = s, artistaNoto = false
+  const base = s + autori  // il nome senza versione e stato, prima di dividere artista e titolo (scheda di caricamento, 15/12)
   const parti = s.split(/\s+[-–]\s+/)
   if (parti.length >= 2) {
     // "Artista - Titolo" o "TITOLO - Artista" (il modo di Matteo, 24/10): decide chi è già noto, poi le maiuscole
@@ -700,8 +701,9 @@ function leggiNomeFile(nome, artistiNoti = []) {
     const inverso = noto(primo) !== noto(ultimo) ? noto(ultimo) : maiuscolo(parti.slice(0, -1).join(' - ')) && !maiuscolo(ultimo)
     if (inverso) { artista = ultimo; titolo = parti.slice(0, -1).join(' - ') }
     else { artista = primo; titolo = parti.slice(1).join(' - ') }
+    artistaNoto = noto(artista)  // sicuro solo se è un artista che c'è già
   }
-  return { artista, titolo: (titolo || s || 'Senza titolo') + autori, stato, versione }
+  return { artista, titolo: (titolo || s || 'Senza titolo') + autori, stato, versione, base, artistaNoto }
 }
 
 // l'artista di un progetto: il campo Artista, se no il nome del progetto (sotto il titolo dei brani smistati a mano)
@@ -709,10 +711,11 @@ const artistaDi = p => (p && (p.artista || p.titolo)) || ''
 
 // pid: si sta caricando dentro un progetto (il file resta lì); artistaDefault: nome della cartella trascinata
 // separati (19/11, amico di Matteo): un doppione non diventa una versione ma un brano a parte, distinto dal numero di V
-async function caricaBounce(file, { pid = null, artistaDefault = '', progresso, separati = false } = {}) {
+// scheda (15/12): {titolo con gli autori tra parentesi, artista, stato, versione, produttore} scelti nella scheda di caricamento
+async function caricaBounce(file, { pid = null, artistaDefault = '', progresso, separati = false, scheda = null } = {}) {
   const l = L()
   const noti = [...l.progetti.flatMap(p => [p.titolo, p.artista]), ...l.brani.map(b => b.artista)].filter(Boolean)
-  const info = leggiNomeFile(file.name, noti)
+  const info = scheda || leggiNomeFile(file.name, noti)
   const artista = info.artista || (pid ? '' : artistaDefault)
   let p = pid ? trova('progetti', pid)
     : l.progetti.find(x => chiaveNome(x.titolo) === chiaveNome(artista || 'Da smistare') || (artista && chiaveNome(x.artista) === chiaveNome(artista)))
@@ -737,7 +740,8 @@ async function caricaBounce(file, { pid = null, artistaDefault = '', progresso, 
     if (attiva && !attiva.path) {  // brano importato senza audio: il file è il suo
       ris = await collegaAudioDropbox(attiva.id, file, progresso)
       if (info.stato || info.versione) await api('PATCH', `/api/versioni/${attiva.id}`, { ...(info.stato && { stato: info.stato }), ...(info.versione && { etichetta: info.versione }) })
-    } else ris = await nuovaVersioneDropbox(b.id, file, progresso)
+    } else ris = await nuovaVersioneDropbox(b.id, file, progresso, scheda)
+    if (scheda && scheda.produttore) Archivio.cambia(lb => { const x = lb.brani.find(y => y.id === b.id); if (x) x.produttore = scheda.produttore })
   } else {
     const { blob, ext } = await preparaAudio(file)
     const etichetta = info.versione || 'V1', stato = info.stato
@@ -745,7 +749,8 @@ async function caricaBounce(file, { pid = null, artistaDefault = '', progresso, 
     const bid = nuovoId(), vid = nuovoId(), ora = adesso(), pidX = p.id
     Archivio.cambia(lb => {
       const ordine = Math.max(-1, ...lb.brani.filter(x => x.progetto_id === pidX).map(x => x.ordine)) + 1
-      lb.brani.push({ id: bid, progetto_id: pidX, titolo: maiuscoloTitolo(info.titolo), artista: info.artista || artistaDi(p), ordine, versione_attiva: vid, nota: '', creato: ora, preferito: 0, preferito_il: null })
+      lb.brani.push({ id: bid, progetto_id: pidX, titolo: maiuscoloTitolo(info.titolo), artista: info.artista || artistaDi(p), ordine, versione_attiva: vid, nota: '', creato: ora, preferito: 0, preferito_il: null,
+        ...(info.produttore ? { produttore: info.produttore } : {}) })
       lb.versioni.push({ id: vid, brano_id: bid, etichetta, stato, path: m.path_display, nome_file: file.name, dimensione: blob.size, creato: ora })
       tocca(lb, pidX)
     })

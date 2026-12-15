@@ -950,6 +950,7 @@ function pannello() {
     <div class="pn-titolo"><input class="campo" data-brano="titolo" value="${esc(b.titolo)}" spellcheck="false" title="Titolo (gli autori tra parentesi in fondo)">
       <button class="ic cuore ${lb.preferito ? 'on' : ''}" data-az="cuore" data-arg="${b.id}">${lb.preferito ? IC.cuorePieno : IC.cuore}</button></div>
     <input class="campo pn-artista" data-brano="artista" value="${esc(b.artista || '')}" placeholder="Artista" spellcheck="false">
+    <input class="campo pn-artista pn-produttore" data-brano="produttore" value="${esc(b.produttore || '')}" placeholder="Produttore" spellcheck="false" title="Produttore">
     <p class="pn-sotto">${[!b.artista && x.interprete && esc(maiu(x.interprete)), ...x.autori.map(a => `<a href="#/autore/${encodeURIComponent(norm(a))}">${esc(a)}</a>`)].filter(Boolean).join(', ') || (b.artista ? '' : esc(p.titolo))}</p>
     <div class="carta"><h3>Info</h3>
       <div class="pn-meta">
@@ -1955,12 +1956,12 @@ const chiaveFile = nome => norm(nome.replace(/\.[^.]+$/, '').replace(/_/g, ' '))
 async function caricaBrani(pid, files, cartella = '') {
   files = ordinaFile(files)
   if (!files.length) return avviso('Nessun file audio (wav, aiff, mp3, m4a, flac)', true)
-  // i file senza artista nel nome (e senza cartella che lo dica): si chiede dove metterli, una volta per tutti
-  const senza = new Set(), lib = Archivio.lib
-  if (!pid && !cartella) {
-    const noti = [...lib.progetti.flatMap(p => [p.titolo, p.artista]), ...lib.brani.map(b => b.artista)].filter(Boolean)
-    for (const f of files) if (!leggiNomeFile(f.name, noti).artista) senza.add(f)
-  }
+  // scheda del brano prima di caricare (15/12, Matteo): titolo, artista, autori, produttore, versione e stato, da controllare
+  const schede = await schedaCaricamento(files, pid, cartella)
+  if (!schede) return
+  // i file senza artista (e senza cartella che lo dica): si chiede dove metterli, una volta per tutti
+  const senza = new Set()
+  if (!pid && !cartella) for (const f of files) if (!schede.get(f).artista) senza.add(f)
   let destino = null
   if (senza.size) {
     destino = await scegliDestinazione([...senza])
@@ -1972,7 +1973,7 @@ async function caricaBrani(pid, files, cartella = '') {
     const r = rigaCaricamento(f.name)
     try {
       const ris = await caricaBounce(f, { pid: pid || (senza.has(f) ? destino : null), artistaDefault: cartella, progresso: r.avanza,
-        separati: Imp.get('doppioni', 'versioni') === 'brani' })
+        separati: Imp.get('doppioni', 'versioni') === 'brani', scheda: schede.get(f) })
       dove.set(ris.progetto_id, (dove.get(ris.progetto_id) || 0) + 1)
       await ricarica()  // il brano compare subito; durata, waveform, BPM e tonalità arrivano dall'analisi
       analizza(() => ris.blob.arrayBuffer(), ris.versione_id).then(ricarica)
@@ -1987,6 +1988,67 @@ async function caricaBrani(pid, files, cartella = '') {
 }
 
 // finestrella "Dove lo metto?": un progetto che c'è già, o uno nuovo col nome che scrivi. Restituisce l'id (null = annulla)
+// SCHEDA DI CARICAMENTO (15/12, Matteo): prima di caricare, per ogni file, Titolo, Artista, Autori, Produttore, Versione e Stato.
+// Si precompila solo quello che il nome dice di sicuro: versione (V3) e stato (MASTER) in fondo, autori tra parentesi,
+// artista solo se è già noto (o il progetto in cui si carica, o la cartella trascinata). Il resto vuoto, a mano.
+// Restituisce Map(file → {titolo (con gli autori tra parentesi), artista, autori, produttore, versione, stato}) o null se annullata
+const STATI_SCHEDA = ['demo', 'prod', 'rec', 'premix', 'mix', 'master']
+function precompila(f, pid, cartella) {
+  const lib = Archivio.lib, p = pid && S.perId.get(pid)
+  const noti = [...lib.progetti.flatMap(x => [x.titolo, x.artista]), ...lib.brani.map(b => b.artista)].filter(Boolean)
+  const r = leggiNomeFile(f.name, noti)
+  const sicuro = r.artistaNoto
+  let titolo = sicuro ? r.titolo : r.base, autori = ''
+  const par = titolo.match(/\s*\(([^()]*)\)\s*$/)
+  if (par && !ETICHETTA.test(par[1].trim()) && !/^(feat|ft|with|prod)\b/i.test(par[1].trim())) { autori = par[1].split(/\s*,\s*|\s*&\s*/).filter(Boolean).join(', '); titolo = titolo.slice(0, par.index).trim() }
+  const artista = sicuro ? r.artista : p ? (p.artista || p.titolo) : cartella || ''
+  return { titolo, artista, autori, produttore: '', versione: r.versione || '', stato: r.stato || '' }
+}
+const versioneScritta = v => { const m = String(v || '').trim().match(/^v?\s*(\d{1,3})$/i); return m ? 'V' + +m[1] : String(v || '').trim().slice(0, 20) }
+function schedaCaricamento(files, pid, cartella) {
+  return new Promise(ok => {
+    const lib = Archivio.lib
+    const elenco = (xs, id) => `<datalist id="${id}">${[...new Set(xs.filter(Boolean).map(x => x.trim()))].sort((a, b) => a.localeCompare(b, 'it')).map(x => `<option value="${esc(x)}">`).join('')}</datalist>`
+    const dati = files.map(f => precompila(f, pid, cartella))
+    const fondo = document.createElement('div')
+    fondo.className = 'modale-fondo'
+    fondo.innerHTML = `<form class="modale scheda-carica" autocomplete="off">
+      <h3>${files.length === 1 ? 'Nuovo brano' : `${files.length} brani nuovi`}</h3>
+      <p>Ho compilato solo quello che il nome del file dice di sicuro: il resto scrivilo tu, se ti serve.</p>
+      ${files.map((f, i) => { const d = dati[i]; return `<fieldset class="sc-file" data-i="${i}">
+        <legend>${esc(f.name)}</legend>
+        <label class="sc-largo">Titolo<input name="titolo" value="${esc(d.titolo)}" required spellcheck="false"></label>
+        <label>Artista<input name="artista" value="${esc(d.artista)}" list="sc-artisti" spellcheck="false"></label>
+        <label>Autori<input name="autori" value="${esc(d.autori)}" list="sc-autori" placeholder="Rossi, Bianchi" spellcheck="false"></label>
+        <label>Produttore<input name="produttore" value="${esc(d.produttore)}" list="sc-produttori" spellcheck="false"></label>
+        <div class="sc-coppia">
+          <label>Versione<input name="versione" value="${esc(d.versione)}" placeholder="${pid || files.length > 1 ? 'auto' : 'V1'}" spellcheck="false"></label>
+          <label>Stato<select name="stato"><option value="">—</option>${STATI_SCHEDA.map(s => `<option value="${s}" ${d.stato === s ? 'selected' : ''}>${s.toUpperCase()}</option>`).join('')}</select></label>
+        </div></fieldset>` }).join('')}
+      ${elenco([...lib.progetti.map(x => x.artista || x.titolo), ...lib.brani.map(b => b.artista)], 'sc-artisti')}
+      ${elenco(S.autori.map(a => a.nome), 'sc-autori')}
+      ${elenco(lib.brani.map(b => b.produttore), 'sc-produttori')}
+      <div class="fondo-modale"><button type="button" class="btn" data-annulla>Annulla</button><button class="btn pieno">${files.length === 1 ? 'Carica' : `Carica ${files.length} brani`}</button></div></form>`
+    document.body.append(fondo)
+    const form = $('form', fondo)
+    const fine = v => { fondo.remove(); ok(v) }
+    form.addEventListener('submit', e => {
+      e.preventDefault()
+      const m = new Map()
+      for (const fs of $$('.sc-file', form)) {
+        const f = files[+fs.dataset.i], v = n => fs.querySelector(`[name="${n}"]`).value.trim()
+        const autori = v('autori').split(/\s*,\s*/).filter(Boolean).join(', ')
+        m.set(f, { titolo: v('titolo') + (autori ? ` (${autori})` : ''), artista: v('artista'), produttore: v('produttore'),
+          versione: v('versione') ? versioneScritta(v('versione')) : null, stato: v('stato') || null })
+      }
+      fine(m)
+    })
+    fondo.addEventListener('click', e => { if (e.target.closest('[data-annulla]') || e.target === fondo) fine(null) })
+    fondo.addEventListener('keydown', e => { if (e.key === 'Escape') fine(null) })
+    setTimeout(() => { const t = $('input[name="titolo"]', form); t.focus(); t.select() }, 50)
+  })
+}
+
 function scegliDestinazione(files) {
   return new Promise(ok => {
     const fondo = document.createElement('div')
