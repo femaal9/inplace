@@ -623,7 +623,7 @@ function pagHomeClassica() {
 }
 
 // HOME con la casetta (15/12, Matteo): l'app si apre qui. Commenti nuovi degli artisti, ascoltati di recente, più ascoltati.
-// Un brano conta come ascoltato dopo 30 s (vedi Conta); i numeri partono dal 15/12
+// Un brano conta come ascoltato dopo 10 s (vedi Conta); i numeri partono dal 15/12
 const braniRecenti = () => S.lib.brani.filter(b => b.ascoltato).sort((a, b) => b.ascoltato - a.ascoltato).slice(0, 8)
 // "Più ascoltati" (15/12, Matteo: "capire quali demo vengono ascoltate di più, non mi interessa da chi"): i tuoi ascolti + quelli dal link
 const dalLink = bid => { const a = (S.ascoltiLink || []).find(x => x.brano_id === bid); return a ? a.volte : 0 }
@@ -658,7 +658,7 @@ function pagHome() {
     const sotto = `<small>In media fino a ${tempo(medio)}${pc != null ? ` · ${pc}%` : ''}</small>${pc != null ? `<span class="h-barra"><i style="width:${pc}%"></i></span>` : ''}`
     return rigaHome(b, 'link', `${nAscolti(a.volte)}<small>${quando(a.ultimo)}</small>`, null, sotto)
   }).join('')}</div>` : ''
-  const vuoto = !rec.length && !dl.length ? `<div class="vuoto h-vuoto"><b>Ancora niente qui</b>Ascolta un brano per almeno 30 secondi: qui trovi gli ultimi ascoltati e quante volte hai sentito ogni brano.</div>` : ''
+  const vuoto = !rec.length && !dl.length ? `<div class="vuoto h-vuoto"><b>Ancora niente qui</b>Ascolta un brano per almeno 10 secondi: qui trovi gli ultimi ascoltati e quante volte hai sentito ogni brano.</div>` : ''
   return `<div class="pagina sopra home">
     <div class="sezione-t h-testa"><h2>Home</h2>${az}</div>
     ${comHtml}
@@ -1274,10 +1274,11 @@ async function vai(i) {
   try { S.dett = await api('GET', `/api/versioni/${c.vid}`) } catch {}
   if (S.coda[S.i] === c) disegnaPunti()
 }
-// riproduzioni (15/12, Matteo): un brano conta dopo 30 s ascoltati davvero (in play), o intero se è più corto.
+// riproduzioni (15/12, Matteo): un brano conta dopo 10 s ascoltati davvero (in play), o intero se è più corto (prima 30 s: "troppi")
 // Si conta a secondi d'orologio; se il telefono rallenta i timer a schermo spento, conta comunque la fine del brano
 // Chi ascolta da un link (15/12): stessa regola, ma l'ascolto parte verso il server solo quando il brano finisce, cambia
 // o la pagina si chiude, con i secondi ascoltati e il punto più avanti raggiunto. Anonimo: niente nome, niente salvato sul dispositivo
+const SOGLIA_ASCOLTO = d => d && d < 11 ? d - 1 : 10  // secondi per contare un ascolto, uguale per te e per i link
 const Conta = {
   bid: null, sec: 0, fatto: true, fino: 0, dur: 0,
   nuovo(c) { this.chiudi(); this.bid = c.bid; this.sec = 0; this.fino = 0; this.dur = c.durata || 0; this.fatto = false },
@@ -1288,14 +1289,14 @@ const Conta = {
     this.fino = Math.max(this.fino, A.currentTime || 0)
     const d = A.duration || c.durata || 0
     if (d) this.dur = d
-    if (!S.ospite && this.sec >= (d && d < 31 ? d - 1 : 30)) this.segna(c.bid)
+    if (!S.ospite && this.sec >= SOGLIA_ASCOLTO(d)) this.segna(c.bid)
   },
-  // link: l'ascolto conta se è arrivato a 30 s (o quasi alla fine di un brano corto)
+  // link: l'ascolto conta se è arrivato a 10 s (o quasi alla fine di un brano corto)
   chiudi() {
     const o = S.ospite, b = o && this.bid != null && S.perBrano.get(this.bid)
     if (!b || this.fatto || !o.k || b.vr == null) return
     this.fatto = true
-    if (this.sec >= (this.dur && this.dur < 31 ? this.dur - 1 : 30)) Ospiti.ascolto(o.k, b.vr, this.sec, Math.max(this.fino, Math.min(this.sec, this.dur || this.sec)))
+    if (this.sec >= SOGLIA_ASCOLTO(this.dur)) Ospiti.ascolto(o.k, b.vr, this.sec, Math.max(this.fino, Math.min(this.sec, this.dur || this.sec)))
   },
   segna(bid) {
     if (this.fatto || S.ospite || bid !== this.bid) return

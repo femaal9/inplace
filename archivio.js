@@ -428,7 +428,7 @@ const ROTTE = {
     l.ordine_libreria = 'personale'
   }, false),
   'POST progetti/:id/ascoltato': n => Archivio.cambia(l => { const p = l.progetti.find(x => x.id === n); if (p) p.ascoltato = adesso() }, false),
-  // riproduzioni (15/12, Matteo): un brano conta dopo 30 s ascoltati davvero; numero e ultima volta stanno sul brano
+  // riproduzioni (15/12, Matteo): un brano conta dopo 10 s ascoltati davvero; numero e ultima volta stanno sul brano
   'POST brani/:id/ascoltato': n => Archivio.cambia(l => {
     const b = l.brani.find(x => x.id === n)
     if (!b) return
