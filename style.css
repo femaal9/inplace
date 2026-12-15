@@ -1170,3 +1170,5 @@ body.tema-copertina-grande .testa .avatar { border-radius: 50%; font-size: 84px;
 .imp-colori button.adattivo { background: linear-gradient(135deg, #F2F2F2 0 50%, var(--col2) 50% 100%); }
 #vai-home.on, #vai-home.on:hover { color: var(--acc); }
 #schede a.on span { color: var(--acc); }
+.cr-tasti { display: flex; gap: 8px; }
+.carta h3 .cr-tasti .btn svg { width: 12px; height: 12px; }

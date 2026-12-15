@@ -975,9 +975,9 @@ function pannello() {
         <div class="fila-c"><input name="testo" placeholder="Scrivi un commento" autocomplete="off"><button class="btn pieno">Invia</button></div>
       </form>
     </div>
-    <div class="carta crediti"><h3>Credits<button class="btn" data-az="crediti-brano" title="Esporta i credits in PDF, per la distribuzione">PDF</button></h3>
+    <div class="carta crediti"><h3>Credits<span class="cr-tasti">${creditiDi(b, x).length ? `<button class="btn" data-az="modifica-brano">${IC.matita} Modifica</button>` : `<button class="btn" data-az="modifica-brano">${IC.piu} Aggiungi</button>`}<button class="btn" data-az="crediti-brano" title="Esporta i credits in PDF, per la distribuzione">PDF</button></span></h3>
       ${(() => { const art = b.artista || x.interprete || p.artista || '', cr = creditiDi(b, x)
-        return `${art ? `<div class="cr-riga"><a href="#/progetto/${p.id}">${esc(art)}</a><small>Artista principale</small></div>` : ''}${cr.map(c => `<div class="cr-riga"><a href="#/autore/${encodeURIComponent(norm(c.n))}">${esc(c.n)}</a><small>${esc(ruoliScritti(c))}</small></div>`).join('')}${cr.length ? '' : `<p class="muted cr-vuoto">Autori, produttore, musicisti, mix e master: aggiungili con la matita</p>`}` })()}
+        return `${art ? `<div class="cr-riga"><a href="#/progetto/${p.id}">${esc(art)}</a><small>Artista principale</small></div>` : ''}${cr.map(c => `<div class="cr-riga"><a href="#/autore/${encodeURIComponent(norm(c.n))}">${esc(c.n)}</a><small>${esc(ruoliScritti(c))}</small></div>`).join('')}${cr.length ? '' : `<p class="muted cr-vuoto">Autori, produttore, musicisti, missaggio e mastering: tocca Aggiungi</p>`}` })()}
     </div>
     <div class="carta"><h3>Testo</h3>
       <textarea class="campo" data-brano="nota" rows="8" placeholder="Il testo del brano">${esc(b.nota)}</textarea>
@@ -2155,7 +2155,9 @@ const LARGHEZZE_HELV = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,
   1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,
   333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584]
 const WINANSI = { '€': 128, '‚': 130, '„': 132, '…': 133, '‘': 145, '’': 146, '“': 147, '”': 148, '•': 149, '–': 150, '—': 151 }
-const winAnsi = s => [...String(s)].map(c => { const n = c.codePointAt(0); return n < 128 || (n >= 160 && n < 256) ? c : WINANSI[c] ? String.fromCharCode(WINANSI[c]) : (c.normalize('NFD')[0].codePointAt(0) < 128 ? c.normalize('NFD')[0] : '?') }).join('')
+// prima si ricompone (NFC): "ò" scritto come o + accento a parte diventava "o?" (15/12, Matteo: Nicolò → Nicolo?)
+// quello che WinAnsi non ha diventa la lettera senza accento; i segni rimasti soli spariscono
+const winAnsi = s => [...String(s).normalize('NFC')].map(c => { const n = c.codePointAt(0); return n < 128 || (n >= 160 && n < 256) ? c : WINANSI[c] ? String.fromCharCode(WINANSI[c]) : /\p{M}/u.test(c) ? '' : (c.normalize('NFD')[0].codePointAt(0) < 128 ? c.normalize('NFD')[0] : '?') }).join('')
 const larghezza = (s, pt, grassetto) => [...winAnsi(s)].reduce((t, c) => { const n = c.charCodeAt(0); return t + (n >= 32 && n <= 126 ? LARGHEZZE_HELV[n - 32] : 556) }, 0) * pt / 1000 * (grassetto ? 1.06 : 1)
 const taglia = (s, pt, max, g) => { s = String(s); if (larghezza(s, pt, g) <= max) return s; while (s && larghezza(s + '…', pt, g) > max) s = s.slice(0, -1); return s + '…' }
 function pdfCrediti(brani, titolo) {
