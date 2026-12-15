@@ -1201,3 +1201,15 @@ body.ospite .azioni { padding-top: 4px; padding-bottom: 8px; }
 @media (max-width: 760px) {
   #player { background: color-mix(in srgb, var(--testo) 7%, var(--riq)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--testo) 14%, transparent), 0 4px 16px rgba(0, 0, 0, .45); }
 }
+/* mini-player "liquid glass" sul telefono (15/12, Matteo): la pagina scorre fin sotto il player, che la lascia intravedere sfocata */
+@media (max-width: 760px) {
+  #principale, #pannello { grid-row: 2 / 4; }
+  body:has(#player:not(.vuoto-pl)) #principale, body:has(#player:not(.vuoto-pl)) #pannello { padding-bottom: calc(var(--player) + 12px); }
+  #player { z-index: 3; align-self: end; height: var(--player);
+    background: color-mix(in srgb, var(--riq) 45%, transparent) linear-gradient(180deg, color-mix(in srgb, var(--testo) 14%, transparent), color-mix(in srgb, var(--testo) 3%, transparent));
+    -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 28%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--testo) 12%, transparent), 0 8px 24px rgba(0, 0, 0, .4); }
+  body:not(.tema-riquadri) #player::before { content: none; }
+}
+/* play/pausa del mini-player colorato come gli altri play (colore del tema, anche Adattivo), non più icona bianca (15/12, Matteo) */
+@media (max-width: 760px) { .pl-play { background: var(--acc); color: var(--su-acc); } }
