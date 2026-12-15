@@ -447,7 +447,7 @@ function pagAscoltatore() {
   $('#indietro').hidden = true
   const lista = Ascolto.lista()
   $('#principale').innerHTML = `<div class="pagina sopra ascoltatore">
-    <div class="sezione-t"><h2>I tuoi ascolti</h2></div>
+    <div class="sezione-t"><h2>I tuoi ascolti</h2><span class="sez-az"><button class="ic tondo-ic" data-az="impostazioni-ascolto" title="Impostazioni">${IC.ingranaggio}</button></span></div>
     <form class="link-condiviso" autocomplete="off"><input class="campo" name="link" type="text" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="Incolla un link d’ascolto" aria-label="Link d’ascolto">
       <button class="btn pieno">Aggiungi</button></form>
     ${lista.length ? `<div class="prog-lista">${lista.map(c => `<a class="prog-riga" href="#/ascolta/${esc(c.k)}">
@@ -455,9 +455,7 @@ function pagAscoltatore() {
       <span class="pr-t"><b>${esc(c.titolo || 'Progetto')}</b><small>${esc([c.autore ? 'Autore' : c.artista, c.n ? nBrani(+c.n || 0) : ''].filter(Boolean).join(' · ') || 'Condiviso con te')}</small></span>
       <span class="pr-q">${c.aggiunto ? quando(c.aggiunto) : ''}</span><span></span></a>`).join('')}</div>`
       : `<div class="vuoto"><b>Ancora niente</b>Incolla qui sopra un link d’ascolto che ti hanno mandato, oppure aprilo con In Place: lo ritrovi qui ogni volta, sempre aggiornato con le versioni nuove.</div>`}
-    <p class="nota-ospite ascoltatore-piede">I link restano su questo dispositivo.
-      <button class="link-btn" data-az="entra">Produci? Collega Dropbox</button> · <button class="link-btn" data-az="esci-ascolto">Esci</button></p>
-    <div class="lingua-piede">${Lingua.scelta()}</div></div>`  /* lingua anche per chi ascolta (15/12 notte, Matteo) */
+    </div>`  /* lingua, Dropbox ed Esci stanno nell'ingranaggio in alto (15/12 notte, Matteo) */
 }
 
 // i dati di un link d'ascolto: {t: titolo, a: artista, s: sfondo, c: cover, b: [[titolo, url, durata, tonalità, bpm], ...]}
@@ -899,10 +897,9 @@ function pagAscolta() {
         <div class="meta">${p.artista ? `<b>${esc(p.artista)}</b> • ` : ''}<span>${nBrani(brani.length)}${p.durata ? ', ' + minuti(p.durata) : ''}</span></div>${statoMio}</div>
     </section>
     <div class="dopo-testa" style="--c:${col}">
-      ${p.scaricabile || brani.length > 1 ? `<div class="azioni">${p.scaricabile ? `<button class="ic" data-az="scarica-tutti" title="Scarica tutti i brani">${IC.scarica}</button>` : ''}${brani.length > 1 ? tastoOrdine(p.ordine_brani, 'ordine-ospite', ORDINI_OSPITE(brani)) : ''}</div>` : ''}  <!-- via il play grande (12/12, Matteo): si tocca il brano -->
+      ${`<div class="azioni"><button class="ic imp-ascolto" data-az="impostazioni-ascolto" title="Impostazioni">${IC.ingranaggio}</button>${p.scaricabile ? `<button class="ic" data-az="scarica-tutti" title="Scarica tutti i brani">${IC.scarica}</button>` : ''}${brani.length > 1 ? tastoOrdine(p.ordine_brani, 'ordine-ospite', ORDINI_OSPITE(brani)) : ''}</div>`}  <!-- via il play grande (12/12, Matteo): si tocca il brano -->
       ${tracklist(brani)}
       <p class="nota-ospite">Brani inediti condivisi con In Place. ${p.scaricabile ? 'Puoi scaricarli per te' : 'Sono qui per l’ascolto'}: non girare il link e non diffonderli senza il permesso dell’autore. Chi te li ha mandati vede quante volte vengono ascoltati, in forma anonima. <a href="privacy.html" target="_blank" rel="noopener">Privacy e segnalazioni</a></p>
-      <div class="lingua-piede">${Lingua.scelta()}</div>
     </div>`
 }
 
@@ -2813,6 +2810,7 @@ document.addEventListener('click', async e => {
         return ridisegna()
       }
       case 'impostazioni': return impostazioni()
+      case 'impostazioni-ascolto': return impostazioniAscolto()
       case 'scarica': return scaricaVersione(vid)
       case 'importa': return importaInediti()
       case 'esci':
@@ -3386,6 +3384,30 @@ if (location.hash === '#/originale' || new URLSearchParams(location.search).has(
 applicaTema()
 
 // impostazioni (09/11): qualità d'ascolto, offline, spazio. Valgono per questo dispositivo
+// impostazioni di chi ascolta e basta (15/12 notte, Matteo: "un piccolo ingranaggio" con lingua, esci, entra con Dropbox).
+// Nella pagina di un link d'ascolto solo la lingua (e Dropbox se non sei collegato)
+function impostazioniAscolto() {
+  const fondo = document.createElement('div'), ascolto = Ascolto.attivo(), collegato = Dbx.collegato()
+  fondo.className = 'modale-fondo'
+  fondo.innerHTML = `<div class="modale impostazioni">
+    <h3>Impostazioni</h3>
+    <div class="imp"><b>Lingua</b>${Lingua.scelta()}</div>
+    ${collegato ? '' : `<div class="imp"><b>Produci?</b><small>Collega il tuo Dropbox per caricare i tuoi bounce, con progetti, versioni e link d’ascolto.</small>
+      <div class="imp-tasti"><button class="btn" data-entra-dbx>Collega Dropbox</button></div></div>`}
+    ${ascolto ? `<div class="imp"><b>Modalità ascolto</b><small>I link d’ascolto che aggiungi restano su questo dispositivo.</small>
+      <div class="imp-tasti"><button class="btn" data-esci-ascolto>Esci</button></div></div>` : ''}
+    <div class="imp"><b>Supporto e privacy</b><small><a href="supporto.html" target="_blank" rel="noopener">Supporto</a> · <a href="privacy.html" target="_blank" rel="noopener">Privacy e segnalazioni</a></small></div>
+    <div class="fondo-modale"><button class="btn pieno" data-ok>Fatto</button></div></div>`
+  document.body.append(fondo)
+  fondo.addEventListener('click', e => {
+    if (e.target.closest('[data-entra-dbx]')) { fondo.remove(); return Dbx.entra() }
+    if (e.target.closest('[data-esci-ascolto]')) {
+      if (Ascolto.lista().length && !confirm('Uscire dalla modalità ascolto? I link salvati su questo dispositivo spariscono.')) return
+      fondo.remove(); Ascolto.cambia(o => { o.condivisi = []; o.condivisi_tolti = [] }); Ascolto.esci(); return mostra()
+    }
+    if (e.target.closest('[data-ok]') || e.target === fondo) fondo.remove()
+  })
+}
 async function impostazioni() {
   const fondo = document.createElement('div')
   fondo.className = 'modale-fondo'
