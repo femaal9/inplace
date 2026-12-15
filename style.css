@@ -703,7 +703,7 @@ body.ospite .tr .ver { gap: 8px; color: var(--tenue); font-size: 13px; font-vari
   .nuovo-commento input[name=testo] { font-size: 16px; }
 }
 @media (max-width: 760px) {
-  body.fuori { grid-template-rows: calc(56px + env(safe-area-inset-top)) minmax(0, 1fr); grid-template-areas: "barra" "main"; }
+  body.fuori, body.fuori:has(#player.vuoto-pl) { grid-template-rows: calc(56px + env(safe-area-inset-top)) minmax(0, 1fr); grid-template-areas: "barra" "main"; }
   .benvenuto { padding: 10vh 24px 40px; }
   .logo-grande { font-size: 46px; }
   .benvenuto h1 { font-size: 24px; }
@@ -1103,3 +1103,13 @@ body.tema-copertina-grande .testa .avatar { border-radius: 50%; font-size: 84px;
 /* Home da computer (15/12, Matteo): la casetta torna a sinistra della barra di ricerca (sul telefono resta la scheda in basso) */
 #vai-home { display: grid !important; }
 @media (max-width: 760px) { #vai-home { display: none !important; } }
+
+/* solo ascolto (15/12): autori e artisti senza Dropbox tengono qui i link d'ascolto ricevuti */
+.solo-ascolto { margin-top: 28px; padding-top: 24px; border-top: 1px solid color-mix(in srgb, var(--testo) 12%, transparent); display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.solo-ascolto .btn.grande { margin-top: 0; }
+.solo-ascolto small { color: var(--tenue); font-size: 13px; line-height: 1.5; max-width: 380px; }
+.ascoltatore { max-width: 720px; margin: 0 auto; padding-top: 32px; }
+.ascoltatore-piede { margin-top: 40px; }
+.ascoltatore-piede .link-btn { font-size: 12px; }
+/* link d'ascolto di un autore (15/12): foto tonda come nella pagina Autori */
+.cover.tonda { border-radius: 50%; }

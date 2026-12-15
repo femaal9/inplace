@@ -386,7 +386,8 @@ function vistaLibreria() {
     const v = perV.get(m.versione_id), b = v && perB.get(v.brano_id)
     return b ? { id: m.id, brano_id: b.id, versione_id: m.versione_id, etichetta: v.etichetta, secondi: m.secondi, testo: m.testo, autore: m.autore || '', creato: m.creato } : null
   }).filter(Boolean).sort((a, b) => b.creato - a.creato)
-  return { progetti, cartelle, brani, condivisi, commenti_nuovi, foto_autori: { ...(l.foto_autori || {}) }, ordine: l.ordine_libreria || 'ascoltati' }
+  return { progetti, cartelle, brani, condivisi, commenti_nuovi, foto_autori: { ...(l.foto_autori || {}) },
+    autori_condivisi: Object.fromEntries(Object.entries(l.autori_condivisi || {}).map(([k, c]) => [k, { url: !!c.url }])), ordine: l.ordine_libreria || 'ascoltati' }
 }
 
 function vistaProgetto(pid) {
@@ -781,13 +782,12 @@ function impronta(s) {
   return (h >>> 0).toString(36)
 }
 
-async function aggiornaScheda(pid) {
-  const l = L(), p = l.progetti.find(x => x.id === pid)
-  if (!p || !p.condivisione) return
-  const brani = l.brani.filter(b => b.progetto_id === pid).sort(ordinePer(p))
+// le righe della scheda: [titolo, link, durata, tonalità, bpm, stato, artista, picchi, etichetta, id versione]
+// artista: per la scheda di un autore (15/12) è l'artista del progetto, così l'autore sa per chi è ogni brano
+async function vociScheda(brani, artista = b => b.artista || '') {
   const voci = []
   for (const b of brani) {
-    const v = l.versioni.find(x => x.id === b.versione_attiva)
+    const v = L().versioni.find(x => x.id === b.versione_attiva)
     if (!v || !v.path) continue
     if (!v.link) {
       const lk = await Dbx.linkPubblico(v.path)
@@ -799,8 +799,16 @@ async function aggiornaScheda(pid) {
       const da = Math.floor(i * v.picchi.length / 100), a = Math.max(da + 1, Math.floor((i + 1) * v.picchi.length / 100))
       return Math.round(Math.max(...v.picchi.slice(da, a)) * 9)
     }).join('') : ''
-    voci.push([b.titolo, vv.link, Math.round(v.durata || 0), v.tonalita || v.tonalita_auto || '', Math.round(v.bpm || v.bpm_auto || 0), v.stato || '', b.artista || '', pc, v.etichetta || '', v.id])  // id della versione (10°): i commenti di chi ascolta si agganciano lì (20/11). etichetta (V1, V2...): 19/11, prima chi ascoltava non la vedeva
+    voci.push([b.titolo, vv.link, Math.round(v.durata || 0), v.tonalita || v.tonalita_auto || '', Math.round(v.bpm || v.bpm_auto || 0), v.stato || '', artista(b), pc, v.etichetta || '', v.id])  // id della versione (10°): i commenti di chi ascolta si agganciano lì (20/11). etichetta (V1, V2...): 19/11, prima chi ascoltava non la vedeva
   }
+  return voci
+}
+
+async function aggiornaScheda(pid) {
+  const l = L(), p = l.progetti.find(x => x.id === pid)
+  if (!p || !p.condivisione) return
+  const brani = l.brani.filter(b => b.progetto_id === pid).sort(ordinePer(p))
+  const voci = await vociScheda(brani)
   if (p.cover && p.cover_di !== p.cover) {
     const lk = await Dbx.linkPubblico(p.cover)
     const di = p.cover
@@ -820,6 +828,9 @@ async function aggiornaSchede() {
   aggiornandoSchede = (async () => {
     for (const p of (L() || { progetti: [] }).progetti.filter(x => x.condivisione)) {
       try { await aggiornaScheda(p.id) } catch (e) { console.warn('scheda', p.titolo, e) }
+    }
+    for (const k of Object.keys((L() || {}).autori_condivisi || {})) {
+      try { await aggiornaSchedaAutore(k) } catch (e) { console.warn('scheda autore', k, e) }
     }
   })()
   try { await aggiornandoSchede } finally { aggiornandoSchede = null }
@@ -851,6 +862,7 @@ async function revocaCondivisione(pid) {
   await Dbx.revoca(c.url)
   const bids = new Set(L().brani.filter(b => b.progetto_id === pid).map(b => b.id))
   const vids = new Set(L().versioni.filter(v => bids.has(v.brano_id)).map(v => v.id))
+  for (const v of vidsInUso({ pid })) vids.delete(v)  // i brani che sono anche nel link di un autore restano ascoltabili lì
   await revocaLinkVersioni(vids)
   await Dbx.revoca(p.cover_url)
   await Dbx.elimina(c.path)
@@ -860,6 +872,78 @@ async function revocaCondivisione(pid) {
     for (const v of l.versioni) if (vids.has(v.id)) v.link = v.link_url = v.link_l = v.link_l_url = null
   })
 }
+
+// --- link d'ascolto di un AUTORE (15/12, Matteo: "mando a Calderoni la sua cartella autore") ---
+// Stessa idea dei progetti: una scheda in /.bounces/condivisi/<id>.json con tutti i brani che portano il suo nome
+// (letto dal titolo, come la pagina Autori), da tutti i progetti, ciascuno con l'artista per cui è.
+// In libreria.json: autori_condivisi = { chiave: { nome, path, impronta, url, diretto, segreto, ultimo_ospite, foto_link, foto_url, foto_di } }
+const autoriDi = b => scomponi(b.titolo).autori.map(norm)
+const braniAutore = (l, chiave) => l.brani.filter(b => autoriDi(b).includes(chiave)).sort(perTitolo)
+const sfondoDi = chiave => { let h = 0; for (const c of chiave) h = (h * 31 + c.charCodeAt(0)) >>> 0; return 1 + h % 10 }
+function cambiaAutoreC(chiave, f) { Archivio.cambia(l => { const x = (l.autori_condivisi || {})[chiave]; if (x) f(x) }) }
+
+async function aggiornaSchedaAutore(chiave) {
+  const l = L(), c = (l.autori_condivisi || {})[chiave]
+  if (!c) return
+  const perP = new Map(l.progetti.map(p => [p.id, p]))
+  const voci = await vociScheda(braniAutore(l, chiave), b => { const p = perP.get(b.progetto_id); return b.artista || (p && (p.artista || p.titolo)) || '' })
+  const foto = (l.foto_autori || {})[chiave]
+  if (foto && c.foto_di !== foto) {
+    const lk = await Dbx.linkPubblico(foto)
+    cambiaAutoreC(chiave, x => Object.assign(x, { foto_link: lk.diretto, foto_url: lk.url, foto_di: foto }))
+  }
+  const c2 = L().autori_condivisi[chiave]
+  // k: 'a' = scheda di un autore (chi ascolta vede "Autore" e la foto tonda)
+  const testo = JSON.stringify({ v: 2, k: 'a', t: c2.nome, a: '', s: sfondoDi(chiave), c: foto ? c2.foto_link : null, b: voci })
+  const imp = impronta(testo)
+  if (imp === c2.impronta) return
+  await Dbx.carica(c2.path, new Blob([testo], { type: 'application/json' }), { modo: 'overwrite', autorename: false })
+  cambiaAutoreC(chiave, x => { x.impronta = imp })
+}
+async function attivaCondivisioneAutore(chiave, nome) {
+  if (!(L().autori_condivisi || {})[chiave]) {
+    const path = `${CONDIVISI}/${nuovoId()}.json`
+    Archivio.cambia(l => { (l.autori_condivisi ||= {}); if (!l.autori_condivisi[chiave]) l.autori_condivisi[chiave] = { nome, path, impronta: null } })
+  } else if (nome && L().autori_condivisi[chiave].nome !== nome) cambiaAutoreC(chiave, x => { x.nome = nome })
+  await aggiornaSchedaAutore(chiave)
+  let c = L().autori_condivisi[chiave]
+  if (!c.url) {
+    const lk = await Dbx.linkPubblico(c.path)
+    cambiaAutoreC(chiave, x => Object.assign(x, { url: lk.url, diretto: lk.diretto }))
+    c = L().autori_condivisi[chiave]
+  }
+  await Ospiti.registraC(rifAutore(chiave)).catch(e => console.warn('commenti', e))
+  return RITORNO + '?a=' + await comprimi(JSON.stringify({ m: c.diretto }))
+}
+async function revocaCondivisioneAutore(chiave) {
+  const c = (L().autori_condivisi || {})[chiave]
+  if (!c) return
+  if (COMMENTI_API && c.diretto && c.segreto) await Ospiti.chiama('link', { k: await Ospiti.chiave(c.diretto), segreto: c.segreto, via: true }).catch(() => {})
+  await Dbx.revoca(c.url)
+  const bids = new Set(braniAutore(L(), chiave).map(b => b.id))
+  const vids = new Set(L().versioni.filter(v => bids.has(v.brano_id)).map(v => v.id))
+  for (const v of vidsInUso({ autore: chiave })) vids.delete(v)
+  await revocaLinkVersioni(vids)
+  await Dbx.revoca(c.foto_url)
+  await Dbx.elimina(c.path).catch(() => {})
+  Archivio.cambia(l => {
+    if (l.autori_condivisi) delete l.autori_condivisi[chiave]
+    for (const v of l.versioni) if (vids.has(v.id)) v.link = v.link_url = v.link_l = v.link_l_url = null
+  })
+}
+// le versioni che restano in un altro link d'ascolto (progetto o autore), tolto quello che si sta spegnendo
+function vidsInUso(tranne) {
+  const l = L(), bids = new Set()
+  for (const p of l.progetti) if (p.condivisione && p.id !== tranne.pid) for (const b of l.brani) if (b.progetto_id === p.id) bids.add(b.id)
+  for (const k of Object.keys(l.autori_condivisi || {})) if (k !== tranne.autore) for (const b of braniAutore(l, k)) bids.add(b.id)
+  return new Set(l.versioni.filter(v => bids.has(v.brano_id)).map(v => v.id))
+}
+// tutte le condivisioni (progetti e autori) per i commenti e gli ascolti degli ospiti: c() la legge sempre fresca
+const rifProgetto = pid => ({ nome: (trova('progetti', pid) || {}).titolo, c: () => (L().progetti.find(x => x.id === pid) || {}).condivisione,
+  muta: f => Archivio.cambia(l => { const x = l.progetti.find(y => y.id === pid); if (x && x.condivisione) f(x.condivisione) }) })
+const rifAutore = k => ({ nome: k, autore: k, c: () => (L().autori_condivisi || {})[k], muta: f => cambiaAutoreC(k, f) })
+const tutteCondivisioni = () => !L() ? [] : [...L().progetti.filter(x => x.condivisione && x.condivisione.diretto).map(p => rifProgetto(p.id)),
+  ...Object.entries(L().autori_condivisi || {}).filter(([, c]) => c.diretto).map(([k]) => rifAutore(k))]
 
 // --- i dati nell'indirizzo del link d'ascolto viaggiano compressi ---
 const CHIAVE_OK = /^[A-Za-z0-9_-]{8,4000}$/  // chiave di un link d'ascolto (base64url)
@@ -891,14 +975,15 @@ const Ospiti = {
   },
   registrati: new Set(),
   // dà un segreto alla condivisione (se non c'è) e registra il link sul server (una volta per apertura dell'app)
-  async registra(pid) {
+  registra(pid) { return this.registraC(rifProgetto(pid)) },
+  async registraC(r) {
     if (!COMMENTI_API) return null
-    let c = trova('progetti', pid).condivisione
+    let c = r.c()
     if (!c || !c.diretto) return null
     if (!c.segreto) {
       const seg = b64url(crypto.getRandomValues(new Uint8Array(24)))
-      Archivio.cambia(l => { const x = l.progetti.find(y => y.id === pid); if (x && x.condivisione && !x.condivisione.segreto) x.condivisione.segreto = seg })
-      c = trova('progetti', pid).condivisione
+      r.muta(x => { if (!x.segreto) x.segreto = seg })
+      c = r.c()
     }
     const k = await this.chiave(c.diretto)
     if (!this.registrati.has(k)) { await this.chiama('link', { k, segreto: c.segreto }); this.registrati.add(k) }
@@ -908,27 +993,26 @@ const Ospiti = {
   async importa() {
     if (!COMMENTI_API || !L()) return []
     const nuovi = []
-    for (const p of L().progetti.filter(x => x.condivisione && x.condivisione.diretto)) {
+    for (const r of tutteCondivisioni()) {
       try {
-        const k = await this.registra(p.id)
+        const k = await this.registraC(r)
         if (!k) continue
         const { commenti } = await this.chiama('commenti?k=' + k)
-        const visto = p.condivisione.ultimo_ospite || 0
+        const visto = r.c().ultimo_ospite || 0
         const vids = new Set(L().versioni.map(v => v.id))
         const da = commenti.filter(m => m.id > visto && vids.has(m.v))
         const max = Math.max(visto, ...commenti.map(m => m.id))
         if (max === visto) continue
-        const voci = da.map(m => ({ id: nuovoId(), versione_id: m.v, secondi: m.s, testo: m.t, autore: m.n, ospite: m.id, creato: m.c }))
-        Archivio.cambia(l => {
-          const x = l.progetti.find(y => y.id === p.id)
-          if (!x || !x.condivisione) return
+        // da: da quale link arriva il commento, se è quello di un autore (serve per cancellarlo dal server)
+        const voci = da.map(m => ({ id: nuovoId(), versione_id: m.v, secondi: m.s, testo: m.t, autore: m.n, ospite: m.id, creato: m.c, ...(r.autore ? { da: 'a:' + r.autore } : {}) }))
+        const progettoDi = (l, vid) => { const v = l.versioni.find(y => y.id === vid), b = v && l.brani.find(y => y.id === v.brano_id); return b && l.progetti.find(y => y.id === b.progetto_id) }
+        if (voci.length) Archivio.cambia(l => {
           const gia = new Set(l.commenti.filter(m => m.ospite).map(m => m.ospite))
-          for (const v of voci) if (!gia.has(v.ospite) && l.versioni.some(y => y.id === v.versione_id)) l.commenti.push(v)
-          x.condivisione.ultimo_ospite = Math.max(x.condivisione.ultimo_ospite || 0, max)
-          if (voci.length) tocca(l, p.id)
+          for (const v of voci) if (!gia.has(v.ospite) && l.versioni.some(y => y.id === v.versione_id)) { l.commenti.push(v); const p = progettoDi(l, v.versione_id); if (p) tocca(l, p.id) }
         })
-        for (const v of voci) nuovi.push({ progetto: p.titolo, nome: v.autore })
-      } catch (e) { console.warn('commenti di', p.titolo, e) }
+        r.muta(x => { x.ultimo_ospite = Math.max(x.ultimo_ospite || 0, max) })
+        for (const v of voci) nuovi.push({ progetto: (progettoDi(L(), v.versione_id) || {}).titolo || '', nome: v.autore })
+      } catch (e) { console.warn('commenti di', r.nome, e) }
     }
     return nuovi
   },
@@ -946,11 +1030,11 @@ const Ospiti = {
   async ascolti() {
     if (!COMMENTI_API || !L()) return []
     const perV = new Map(L().versioni.map(v => [v.id, v])), perB = new Map()
-    for (const p of L().progetti.filter(x => x.condivisione && x.condivisione.diretto)) {
+    for (const r of tutteCondivisioni()) {
       try {
-        const k = await this.registra(p.id)
+        const k = await this.registraC(r)
         if (!k) continue
-        const { ascolti } = await this.chiama('ascolti', { k, segreto: trova('progetti', p.id).condivisione.segreto })
+        const { ascolti } = await this.chiama('ascolti', { k, segreto: r.c().segreto })
         for (const a of ascolti || []) {
           const v = perV.get(a.v)
           if (!v) continue
@@ -958,7 +1042,7 @@ const Ospiti = {
           t.volte += a.volte; t.fino += a.fino; t.durata += (v.durata || 0) * a.volte; t.ultimo = Math.max(t.ultimo, a.ultimo)
           perB.set(v.brano_id, t)
         }
-      } catch (e) { console.warn('ascolti di', p.titolo, e) }
+      } catch (e) { console.warn('ascolti di', r.nome, e) }
     }
     return [...perB.values()].sort((a, b) => b.ultimo - a.ultimo)
   },
@@ -966,7 +1050,8 @@ const Ospiti = {
   async cancella(m) {
     if (!COMMENTI_API) return
     const v = L().versioni.find(x => x.id === m.versione_id), b = v && L().brani.find(x => x.id === v.brano_id)
-    const p = b && L().progetti.find(x => x.id === b.progetto_id), c = p && p.condivisione
+    const p = b && L().progetti.find(x => x.id === b.progetto_id)
+    const c = m.da && m.da.startsWith('a:') ? (L().autori_condivisi || {})[m.da.slice(2)] : p && p.condivisione
     if (!c || !c.diretto || !c.segreto) return
     await this.chiama('cancella', { k: await this.chiave(c.diretto), id: m.ospite, segreto: c.segreto })
   },

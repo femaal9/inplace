@@ -157,7 +157,7 @@ const coverStile = (p, grande = false) => { const u = urlCover(p, grande); retur
 const coverClasse = p => p && p.cover ? 'cover' : `cover sf-${Math.min(10, Math.max(1, parseInt(p && p.sfondo) || 1))}`
 const coverHtml = (p, extra = '', grande = /sc-cover|pn-cover/.test(extra)) => `<div class="${coverClasse(p)} ${extra}" ${coverStile(p, grande)}></div>`
 // copertina di un progetto condiviso da un altro produttore: la sua foto (link Dropbox, controllato) o la sfumatura
-const coverCondiviso = c => { const u = soloDropbox(c.cover); return u ? `<div class="cover" style="background-image:url('${esc(u)}')"></div>` : `<div class="cover sf-${Math.min(10, Math.max(1, parseInt(c.sfondo) || 1))}"></div>` }
+const coverCondiviso = c => { const u = soloDropbox(c.cover), t = c.autore ? ' tonda' : ''; return u ? `<div class="cover${t}" style="background-image:url('${esc(u)}')"></div>` : `<div class="cover${t} sf-${Math.min(10, Math.max(1, parseInt(c.sfondo) || 1))}"></div>` }
 const iniziali = nome => nome.split(/\s+/).map(x => x[0]).join('').slice(0, 2)
 // con la foto dell'autore se c'è (25/10), altrimenti le iniziali sul suo colore
 const urlFotoAutore = a => { const p = S.lib && S.lib.foto_autori && S.lib.foto_autori[a.chiave]; return p && !Archivio.senzaRete ? Dbx.linkSubito(p, ridisegnaPresto) : null }
@@ -327,11 +327,11 @@ async function mostra() {
       S.ospite = { chiave: arg, scheda: d.m || null, lib: libOspite(scheda), k: null, commenti: null }
       S.lib = null; S.coda = []; S.i = -1; S.pann = null
       commentiOspite()
-      if (Dbx.collegato()) setTimeout(() => aggiungiCondiviso('auto'), 0)  // dopo il primo disegno della pagina
+      if (Dbx.collegato() || Ascolto.attivo()) setTimeout(() => aggiungiCondiviso('auto'), 0)  // dopo il primo disegno della pagina
     }
   } else {
     if (S.ospite) { S.ospite = null; S.lib = null; A.pause(); S.coda = []; S.i = -1 }
-    if (!Dbx.collegato()) return benvenuto()
+    if (!Dbx.collegato()) return Ascolto.attivo() ? pagAscoltatore() : benvenuto()
     mostraAccount()
   }
   document.body.classList.remove('fuori')
@@ -350,7 +350,45 @@ function benvenuto(msg = '') {
     <p>Progetti, versioni, commenti al minuto e link d'ascolto per gli artisti. I file restano nel tuo Dropbox,
       in una cartella tutta per In Place: l'app non vede nient'altro.</p>
     ${msg ? `<p class="muted">${esc(msg)}</p>` : ''}
-    <button class="btn pieno grande" data-az="entra">Collega Dropbox</button></div>`
+    <button class="btn pieno grande" data-az="entra">Collega Dropbox</button>
+    <div class="solo-ascolto"><button class="btn grande" data-az="solo-ascolto">Entra solo per ascoltare</button>
+      <small>Scrivi per altri artisti o ti mandano dei provini? Tieni qui i link d’ascolto che ricevi: niente Dropbox, niente account.</small></div></div>`
+}
+
+// MODALITÀ SOLO ASCOLTO (15/12, Matteo): per autori e artisti che non producono. Niente Dropbox: si incollano i link
+// d'ascolto ricevuti e si ritrovano qui. L'elenco sta solo su questo dispositivo (localStorage), con gli stessi campi dei
+// "Condivisi" della libreria (k, titolo, artista, sfondo, n, cover, aggiunto)
+const Ascolto = {
+  attivo: () => !Dbx.collegato() && memo.get('inplace-ascolto') === '1',
+  entra() { memo.set('inplace-ascolto', '1') },
+  esci() { memo.set('inplace-ascolto', null) },
+  lista() {
+    try { const l = JSON.parse(memo.get('inplace-condivisi') || '[]'); return Array.isArray(l) ? l.filter(c => c && typeof c === 'object' && CHIAVE_OK.test(c.k || '')) : [] }
+    catch { return [] }
+  },
+  tolti() { try { const l = JSON.parse(memo.get('inplace-condivisi-tolti') || '[]'); return Array.isArray(l) ? l : [] } catch { return [] } },
+  cambia(fn) {
+    const o = { condivisi: Ascolto.lista(), condivisi_tolti: Ascolto.tolti() }
+    fn(o)
+    memo.set('inplace-condivisi', JSON.stringify(o.condivisi.slice(0, 300)))
+    memo.set('inplace-condivisi-tolti', JSON.stringify(o.condivisi_tolti.slice(-300)))
+  },
+}
+function pagAscoltatore() {
+  document.body.classList.add('fuori')
+  $('#indietro').hidden = true
+  const lista = Ascolto.lista()
+  $('#principale').innerHTML = `<div class="pagina sopra ascoltatore">
+    <div class="sezione-t"><h2>I tuoi ascolti</h2></div>
+    <form class="link-condiviso" autocomplete="off"><input class="campo" name="link" type="text" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="Incolla un link d’ascolto" aria-label="Link d’ascolto">
+      <button class="btn pieno">Aggiungi</button></form>
+    ${lista.length ? `<div class="prog-lista">${lista.map(c => `<a class="prog-riga" href="#/ascolta/${esc(c.k)}">
+      ${coverCondiviso(c)}
+      <span class="pr-t"><b>${esc(c.titolo || 'Progetto')}</b><small>${esc([c.autore ? 'Autore' : c.artista, c.n ? nBrani(+c.n || 0) : ''].filter(Boolean).join(' · ') || 'Condiviso con te')}</small></span>
+      <span class="pr-q">${c.aggiunto ? quando(c.aggiunto) : ''}</span><span></span></a>`).join('')}</div>`
+      : `<div class="vuoto"><b>Ancora niente</b>Incolla qui sopra un link d’ascolto che ti hanno mandato, oppure aprilo con In Place: lo ritrovi qui ogni volta, sempre aggiornato con le versioni nuove.</div>`}
+    <p class="nota-ospite ascoltatore-piede">I link restano su questo dispositivo.
+      <button class="link-btn" data-az="entra">Produci? Collega Dropbox</button> · <button class="link-btn" data-az="esci-ascolto">Esci</button></p></div>`
 }
 
 // i dati di un link d'ascolto: {t: titolo, a: artista, s: sfondo, c: cover, b: [[titolo, url, durata, tonalità, bpm], ...]}
@@ -373,7 +411,7 @@ function libOspite(d) {
   })
   const c = soloDropbox(d.c)
   const p = { id: 1, titolo: testo(d.t) || 'Progetto', artista: testo(d.a), nota: '', cover: c ? 'condivisa' : null, coverUrl: c, sfondo: Math.min(10, Math.max(1, parseInt(d.s) || 1)),
-    fissato: 0, cartella_id: null, creato: ora, modificato: ora, n_brani: brani.length, senza_audio: 0, scaricabile: !!d.d,
+    fissato: 0, cartella_id: null, creato: ora, modificato: ora, n_brani: brani.length, senza_audio: 0, scaricabile: !!d.d, autore: d.k === 'a',
     durata: brani.reduce((s, b) => s + (b.durata || 0), 0) }
   return { progetti: [p], cartelle: [], brani }
 }
@@ -404,7 +442,7 @@ function disegnaLibreria(dove = $('#lib-lista')) {
       ${avatarHtml(a)}<span class="vt"><b>${esc(a.nome)}</b><small>${nBrani(a.brani.length)}</small></span></a>`).join('')
   } else if (S.filtro === 'condivisi') {
     html = (S.lib.condivisi || []).map(c => `<a class="voce ${vista === 'ascolta' && arg === c.k ? 'attiva' : ''}" href="#/ascolta/${esc(c.k)}">
-      ${coverCondiviso(c)}<span class="vt"><b>${esc(c.titolo || 'Progetto')}</b><small>Condiviso${c.artista ? ' · ' + esc(c.artista) : ''}${c.n ? ' · ' + nBrani(+c.n || 0) : ''}</small></span></a>`).join('')
+      ${coverCondiviso(c)}<span class="vt"><b>${esc(c.titolo || 'Progetto')}</b><small>${c.autore ? 'Autore' : 'Condiviso'}${c.artista ? ' · ' + esc(c.artista) : ''}${c.n ? ' · ' + nBrani(+c.n || 0) : ''}</small></span></a>`).join('')
       || '<p class="muted" style="padding:8px">Qui finiscono i progetti che altri produttori ti condividono: apri il loro link d’ascolto con In Place.</p>'
     html += '<a class="voce" href="#/condivisi"><div class="cover cartella">' + IC.piu + '</div><span class="vt"><b>Aggiungi con un link</b><small>Incolla un link d’ascolto</small></span></a>'
   } else if (S.filtro === 'cartelle') {
@@ -530,7 +568,9 @@ function rigaBrano(b, i, multi, ordinabile) {
   // nella pagina del progetto l'artista del progetto non si ripete su ogni riga (QA 12/12): restano gli autori
   const art = b.artista || x.interprete, ripete = !multi && p && art && [p.artista, p.titolo].some(v => v && norm(v) === norm(art))
   // nella pagina di un autore il suo nome non si ripete su ogni riga (QA 12/12)
-  const { vista: v_, arg: a_ } = rotta(), autori = v_ === 'autore' ? x.autori.filter(a => norm(a) !== decodeURIComponent(a_ || '')) : x.autori
+  // anche nel link d'ascolto di un autore (15/12): il suo nome è già in alto
+  const { vista: v_, arg: a_ } = rotta(), io = v_ === 'autore' ? decodeURIComponent(a_ || '') : S.ospite && p && p.autore ? norm(p.titolo) : null
+  const autori = io ? x.autori.filter(a => norm(a) !== io) : x.autori
   const sotto = [ripete ? '' : maiu(art), autori.join(', ')].filter(Boolean).join(' · ')
   // il link dell'audio si chiede prima del clic: così il play parte subito (e su iPhone parte davvero)
   if (b.audio && !S.ospite && !Archivio.senzaRete && !Off.ha(b.versione_id)) Dbx.linkSubito(percorsoAscolto(b.versione_id))
@@ -711,7 +751,7 @@ function pagCondivisi() {
       <button class="btn pieno">Aggiungi</button></form>
     ${lista.length ? `<div class="prog-lista">${lista.map(c => `<a class="prog-riga" href="#/ascolta/${esc(c.k)}">
       ${coverCondiviso(c)}
-      <span class="pr-t"><b>${esc(c.titolo || 'Progetto')}</b><small>${esc([c.artista, c.n ? nBrani(+c.n || 0) : ''].filter(Boolean).join(' · ') || 'Condiviso con te')}</small></span>
+      <span class="pr-t"><b>${esc(c.titolo || 'Progetto')}</b><small>${esc([c.autore ? 'Autore' : c.artista, c.n ? nBrani(+c.n || 0) : ''].filter(Boolean).join(' · ') || 'Condiviso con te')}</small></span>
       <span class="pr-q">${c.aggiunto ? quando(c.aggiunto) : ''}</span><span></span></a>`).join('')}</div>`
       : `<div class="vuoto"><b>Ancora niente</b>Qui finiscono i progetti che altri produttori ti condividono: apri il loro link d’ascolto con In Place e si aggiungono da soli, oppure incollalo qui sopra.</div>`}</div>`
 }
@@ -798,13 +838,15 @@ function pagProgetto(arg) {
 function pagAscolta() {
   const p = S.lib.progetti[0], brani = braniDi(p.id), col = coloreDi(p)
   // un produttore con In Place collegato può tenerlo nei suoi "Condivisi" (12/12)
-  const mio = Dbx.collegato(), gia = mio && Archivio.lib && (Archivio.lib.condivisi || []).some(c => c.k === S.ospite.chiave)
-  const barraMio = mio ? `<div class="ospite-mio"><a href="#/" class="btn">${IC.indietro} La tua libreria</a></div>` : ''
-  const statoMio = !mio ? '' : gia
-    ? `<div class="ospite-stato">${IC.condivisi}<span>Nei tuoi Condivisi</span> · <button class="link-btn" data-az="togli-condiviso">Togli</button></div>`
-    : `<div class="ospite-stato"><button class="link-btn" data-az="aggiungi-condiviso">${IC.piu} Aggiungi ai Condivisi</button></div>`
-  return barraMio + `<section class="testa" style="--c:${col}">${coverHtml(p)}
-      <div class="info"><span class="tipo">Ascolto condiviso</span><h1 class="titolo-grande">${esc(p.titolo)}</h1>
+  // chi è in "solo ascolto" (autori, artisti) li tiene sul dispositivo; chi apre un link e basta può iniziare a farlo da qui
+  const asc = Ascolto.attivo(), mio = Dbx.collegato() || asc
+  const gia = asc ? Ascolto.lista().some(c => c.k === S.ospite.chiave) : mio && Archivio.lib && (Archivio.lib.condivisi || []).some(c => c.k === S.ospite.chiave)
+  const barraMio = mio ? `<div class="ospite-mio"><a href="#/" class="btn">${IC.indietro} ${asc ? 'I tuoi ascolti' : 'La tua libreria'}</a></div>` : ''
+  const statoMio = !mio ? `<div class="ospite-stato"><button class="link-btn" data-az="salva-ascolto">${IC.piu} Salva in In Place</button><span>· lo ritrovi qui, senza account</span></div>` : gia
+    ? `<div class="ospite-stato">${IC.condivisi}<span>${asc ? 'Nei tuoi ascolti' : 'Nei tuoi Condivisi'}</span> · <button class="link-btn" data-az="togli-condiviso">Togli</button></div>`
+    : `<div class="ospite-stato"><button class="link-btn" data-az="aggiungi-condiviso">${IC.piu} ${asc ? 'Aggiungi ai tuoi ascolti' : 'Aggiungi ai Condivisi'}</button></div>`
+  return barraMio + `<section class="testa" style="--c:${col}">${coverHtml(p, p.autore ? 'tonda' : '')}
+      <div class="info"><span class="tipo">${p.autore ? 'Autore · i tuoi brani' : 'Ascolto condiviso'}</span><h1 class="titolo-grande">${esc(p.titolo)}</h1>
         <div class="meta">${p.artista ? `<b>${esc(p.artista)}</b> • ` : ''}<span>${nBrani(brani.length)}${p.durata ? ', ' + minuti(p.durata) : ''}</span></div>${statoMio}</div>
     </section>
     <div class="dopo-testa" style="--c:${col}">
@@ -824,10 +866,10 @@ function pagAutore(chiave) {
   const puo = !S.ospite, haFoto = !!urlFotoAutore(a)
   return `<section class="testa" style="--c:${col}">${puo ? `<div class="avatar-cambia" data-az="foto-autore" title="${haFoto ? 'Cambia foto' : 'Metti una foto'}">${avatarHtml(a, 'cambiabile')}</div>` : avatarHtml(a)}
       <div class="info"><span class="tipo">Autore</span><h1 class="titolo-grande">${esc(a.nome)}</h1>
-        <div class="meta"><span>${nBrani(a.brani.length)} in ${a.progetti === 1 ? '1 progetto' : a.progetti + ' progetti'}</span>${puo && haFoto ? '<button class="link-piccolo" data-az="togli-foto-autore">Togli foto</button>' : ''}</div></div>
+        <div class="meta"><span>${nBrani(a.brani.length)} in ${a.progetti === 1 ? '1 progetto' : a.progetti + ' progetti'}${puo && S.lib.autori_condivisi?.[a.chiave]?.url ? ' • <b class="condiviso">Condiviso</b>' : ''}</span>${puo && haFoto ? '<button class="link-piccolo" data-az="togli-foto-autore">Togli foto</button>' : ''}</div></div>
     </section>
     <div class="dopo-testa" style="--c:${col}">
-      <div class="azioni">${bottonePlay(ctx, a.brani)}</div>
+      <div class="azioni">${bottonePlay(ctx, a.brani)}${puo ? `<button class="ic" data-az="menu-autore" title="Altre opzioni">${IC.altro}</button>` : ''}</div>
       ${tracklist(a.brani, { multi: true })}
       ${spesso.length ? `<div class="pagina"><div class="sezione-t"><h2>Scrive spesso con</h2></div><div class="fila persone">${spesso.map(cardAutore).join('')}</div></div>` : ''}
     </div>`
@@ -1741,11 +1783,11 @@ $('#player').addEventListener('click', e => {
 function barraTelefono() {
   const { vista } = rotta()
   // progetto condiviso aperto da chi ha In Place: la freccia torna ai Condivisi (QA 12/12)
-  const radice = ['', 'libreria', 'preferiti', 'condivisi'].includes(vista)  /* cerca: freccia per uscire (QA 12/12) */ || (S.ospite && !(vista === 'ascolta' && Dbx.collegato()))
+  const radice = ['', 'libreria', 'preferiti', 'condivisi'].includes(vista)  /* cerca: freccia per uscire (QA 12/12) */ || (S.ospite && !(vista === 'ascolta' && (Dbx.collegato() || Ascolto.attivo())))
   $('#indietro').hidden = radice
   document.body.classList.toggle('su-cerca', vista === 'cerca')
 }
-$('#indietro').addEventListener('click', () => { if (history.length > 1) history.back(); else location.hash = rotta().vista === 'ascolta' ? '#/condivisi' : '#/' })
+$('#indietro').addEventListener('click', () => { if (history.length > 1) history.back(); else location.hash = rotta().vista === 'ascolta' && Dbx.collegato() ? '#/condivisi' : '#/' })
 $('#pl-cuore').addEventListener('click', () => { if (S.ospite) return; const c = S.coda[S.i]; if (c) cuore(c.bid) })
 
 document.addEventListener('keydown', e => {
@@ -1812,6 +1854,20 @@ function menuProgetto(anchor) {
     { testo: 'Elimina progetto', az: 'elimina-progetto', pericolo: true },
   ], { pid: p.id })
 }
+// autore (15/12, Matteo): il suo link d'ascolto con tutti i brani che ha scritto, da tutti i progetti
+function menuAutore(anchor) {
+  const k = rotta().arg, r = anchor.getBoundingClientRect(), on = S.lib.autori_condivisi?.[k]?.url
+  menu(r.left, r.bottom + 6, on
+    ? [{ testo: 'Copia link d’ascolto', az: 'condividi-autore' }, { testo: 'Interrompi condivisione', az: 'revoca-autore', pericolo: true }]
+    : [{ testo: 'Condividi link d’ascolto', az: 'condividi-autore' }])
+}
+async function condividiAutore(k) {
+  const a = S.perAutore.get(k)
+  if (!a || !a.brani.some(b => b.audio)) return avviso('Nessun brano con l’audio da condividere', true)
+  const r = rigaCaricamento('Preparo il link d’ascolto')
+  try { finestraLink(await attivaCondivisioneAutore(k, a.nome), 'autore'); await ricarica() } catch (e) { sbaglio(e) }
+  r.fine()
+}
 function menuBrano(x, y, bid) {
   const b = S.perBrano.get(bid)
   menu(x, y, [
@@ -1833,7 +1889,7 @@ function menuBrano(x, y, bid) {
     { testo: 'Elimina brano', az: 'm-elimina', pericolo: true },
   ], { bid })
 }
-const OSPITE_PUO = new Set(['suona', 'chiudi-menu', 'entra', 'scarica-o', 'scarica-tutti', 'salva-file', 'aggiungi-condiviso', 'togli-condiviso'])  // aggiungi-condiviso: solo con Dropbox collegato (controllato dentro)
+const OSPITE_PUO = new Set(['suona', 'chiudi-menu', 'entra', 'scarica-o', 'scarica-tutti', 'salva-file', 'aggiungi-condiviso', 'togli-condiviso', 'salva-ascolto', 'solo-ascolto', 'esci-ascolto'])  // aggiungi-condiviso: solo con Dropbox collegato (controllato dentro)
 document.addEventListener('contextmenu', e => {
   if (S.ospite) return e.preventDefault()  // niente "Salva audio con nome" dal tasto destro
   const r = e.target.closest('.tr')
@@ -2114,14 +2170,16 @@ async function condividi(pid) {
   try { finestraLink(await attivaCondivisione(pid)); await ricarica() } catch (e) { sbaglio(e) }
   r.fine()
 }
-function finestraLink(link) {
+function finestraLink(link, tipo = 'progetto') {
   chiudiMenu()
   const m = document.createElement('div')
   m.className = 'menu finestra'
   if (telefono()) { const fondo = document.createElement('div'); fondo.className = 'foglio-fondo'; document.body.append(fondo) }
   m.innerHTML = `<div class="titoletto">Link d'ascolto</div>
-    <p>Chi lo apre ascolta i brani di questo progetto, senza account e senza poterli modificare. Il link resta sempre lo stesso:
-      quando carichi una versione nuova o aggiungi brani, chi lo riapre sente gli aggiornamenti. Lo spegni dal menu ⋯ → Interrompi condivisione.</p>
+    <p>${tipo === 'autore'
+      ? 'Chi lo apre ascolta tutti i brani di questo autore, da tutti i progetti, con l’artista per cui è ognuno: senza account e senza poterli modificare. Il link resta sempre lo stesso: i brani nuovi col suo nome nel titolo e le versioni nuove arrivano da soli.'
+      : 'Chi lo apre ascolta i brani di questo progetto, senza account e senza poterli modificare. Il link resta sempre lo stesso: quando carichi una versione nuova o aggiungi brani, chi lo riapre sente gli aggiornamenti.'}
+      Lo spegni dal menu ⋯ → Interrompi condivisione.</p>
     <input readonly value="${esc(link)}">
     <div class="fila-c"><button class="btn pieno" data-az="copia-link">Copia link</button><button class="btn" data-az="chiudi-menu">Chiudi</button></div>`
   document.body.append(m)
@@ -2388,6 +2446,11 @@ document.addEventListener('click', async e => {
     if (inMenu) chiudiMenu()
     switch (az) {
       case 'entra': return Dbx.entra()
+      case 'solo-ascolto': Ascolto.entra(); if (rotta().vista) { location.hash = '#/'; return } return mostra()
+      case 'salva-ascolto': Ascolto.entra(); return aggiungiCondiviso()
+      case 'esci-ascolto':
+        if (Ascolto.lista().length && !confirm('Uscire dalla modalità ascolto? I link salvati su questo dispositivo spariscono.')) return
+        Ascolto.cambia(o => { o.condivisi = []; o.condivisi_tolti = [] }); Ascolto.esci(); return mostra()
       // telefono: la ricerca parte dalla lente nella pagina Progetti (12/12: niente più scheda Cerca). Il campo va
       // mostrato e messo a fuoco dentro il tocco, se no iOS non apre la tastiera
       case 'cerca-tel': { document.body.classList.add('su-cerca'); $('#cerca').focus(); location.hash = '#/cerca'; return }
@@ -2487,6 +2550,12 @@ document.addEventListener('click', async e => {
       }
       case 'maniglia': e.preventDefault(); return  // il tocco sulla maniglia non apre il progetto
       case 'menu-progetto': return menuProgetto(t)
+      case 'menu-autore': return menuAutore(t)
+      case 'condividi-autore': return condividiAutore(rotta().arg)
+      case 'revoca-autore':
+        if (!confirm('Interrompere la condivisione? Il link d’ascolto dell’autore smette di funzionare per chi ce l’ha.')) return
+        try { await revocaCondivisioneAutore(rotta().arg); avviso('Condivisione interrotta') } catch (e) { sbaglio(e) }
+        return ricarica()
       case 'aggiungi': return scegliAudio(true, f => caricaBrani(pid, f))
       case 'fissa': await api('PATCH', `/api/progetti/${pid}`, { fissato: S.perId.get(pid).fissato ? 0 : 1 }); return ricarica()
       case 'colore': await api('PATCH', `/api/progetti/${pid}`, { sfondo: (S.perId.get(pid).sfondo % 10) + 1 }); return ricarica()
@@ -2934,31 +3003,46 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 // auto (12/12, Matteo): basta aprire il link con In Place collegato; non i propri progetti, non quelli tolti a mano
 async function aggiungiCondiviso(modo = 'aggiungi') {
   const o = S.ospite
-  if (!o || !Dbx.collegato() || !CHIAVE_OK.test(o.chiave)) return
+  if (!o || !(Dbx.collegato() || Ascolto.attivo()) || !CHIAVE_OK.test(o.chiave)) return
   const p = o.lib.progetti[0]
+  const loc = !Dbx.collegato()  // solo ascolto: stessa logica, ma l'elenco sta sul dispositivo
+  const Arch = loc ? { lib: { progetti: [], condivisi: Ascolto.lista(), condivisi_tolti: Ascolto.tolti() }, cambia: fn => Ascolto.cambia(fn) } : Archivio
   try {
-    if (!Archivio.lib) await Archivio.apri()
+    if (!loc && !Archivio.lib) await Archivio.apri()
     if (S.ospite !== o) return
-    const l0 = Archivio.lib, lista = Array.isArray(l0.condivisi) ? l0.condivisi : [], tolti = Array.isArray(l0.condivisi_tolti) ? l0.condivisi_tolti : []
-    const c0 = lista.find(c => c.k === o.chiave), dati = { titolo: p.titolo, artista: p.artista, sfondo: p.sfondo, n: o.lib.brani.length, cover: p.coverUrl || null }
+    const l0 = Arch.lib, lista = Array.isArray(l0.condivisi) ? l0.condivisi : [], tolti = Array.isArray(l0.condivisi_tolti) ? l0.condivisi_tolti : []
+    const c0 = lista.find(c => c.k === o.chiave), dati = { titolo: p.titolo, artista: p.artista, sfondo: p.sfondo, n: o.lib.brani.length, cover: p.coverUrl || null, ...(p.autore ? { autore: 1 } : {}) }
     if (modo === 'auto') {
       if (o.scheda && l0.progetti.some(x => x.condivisione && x.condivisione.diretto === o.scheda)) return  // è un mio progetto
+      if (o.scheda && Object.values(l0.autori_condivisi || {}).some(c => c.diretto === o.scheda)) return  // è un mio link d'autore
       if (tolti.includes(o.chiave)) return
       if (c0) {  // c'è già: si aggiornano solo titolo e numero di brani, se sono cambiati
-        if (Object.keys(dati).some(k => c0[k] !== dati[k])) Archivio.cambia(l => { const c = (l.condivisi || []).find(x => x.k === o.chiave); if (c) Object.assign(c, dati) }, false)
+        if (Object.keys(dati).some(k => c0[k] !== dati[k])) Arch.cambia(l => { const c = (l.condivisi || []).find(x => x.k === o.chiave); if (c) Object.assign(c, dati) }, false)
         return
       }
     }
-    Archivio.cambia(l => {
+    Arch.cambia(l => {
       l.condivisi = (Array.isArray(l.condivisi) ? l.condivisi : []).filter(c => c.k !== o.chiave)
       l.condivisi_tolti = (Array.isArray(l.condivisi_tolti) ? l.condivisi_tolti : []).filter(k => k !== o.chiave)
       if (modo === 'togli') l.condivisi_tolti.push(o.chiave)
       else l.condivisi.unshift({ k: o.chiave, ...dati, aggiunto: Math.floor(Date.now() / 1000) })
     }, false)
     S.filtro = 'condivisi'
-    avviso(modo === 'togli' ? 'Tolto da Condivisi' : 'Aggiunto ai tuoi Condivisi')
+    avviso(modo === 'togli' ? (loc ? 'Tolto dai tuoi ascolti' : 'Tolto da Condivisi') : (loc ? 'Salvato nei tuoi ascolti' : 'Aggiunto ai tuoi Condivisi'))
     disegnaPagina()
   } catch (e) { if (modo !== 'auto') sbaglio(e) }
+}
+// chi era in "solo ascolto" e poi collega Dropbox: i link salvati sul dispositivo passano nei Condivisi della libreria
+function passaAscolti() {
+  const loc = Ascolto.lista()
+  Ascolto.esci()
+  if (!loc.length || !Archivio.lib) return
+  Archivio.cambia(l => {
+    const ci = Array.isArray(l.condivisi) ? l.condivisi : []
+    l.condivisi = [...ci, ...loc.filter(c => !ci.some(x => x.k === c.k))]
+  }, false)
+  Ascolto.cambia(o => { o.condivisi = []; o.condivisi_tolti = [] })
+  avviso(loc.length === 1 ? '1 link d’ascolto spostato nei Condivisi' : `${loc.length} link d’ascolto spostati nei Condivisi`)
 }
 async function leggiScheda(url) {
   if (!soloDropbox(url)) throw new Error('scheda non da Dropbox')
@@ -2999,6 +3083,7 @@ window.addEventListener('beforeunload', e => {
   await Off.init()
   await mostra()
   if (S.lib && !S.ospite) {
+    passaAscolti()
     if (Archivio.senzaRete) avviso('Senza rete: suonano i brani scaricati')
     Off.sincronizza()
     togliCopieAscolto()
