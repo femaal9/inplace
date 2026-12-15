@@ -216,7 +216,7 @@ const sbaglio = e => { console.error(e); avviso(e.message || String(e), true) }
 async function caricaLib() {
   S.lib = S.ospite ? S.ospite.lib : await api('GET', '/api/libreria')
   S.perId = new Map(S.lib.progetti.map(p => [p.id, p]))
-  setTimeout(() => Adattivo.preparaTutti(), 1500)  // colori Adattivo pronti in anticipo
+  setTimeout(() => Adattivo.preparaTutti(), 300)  // colori Adattivo pronti in anticipo
   S.perBrano = new Map(S.lib.brani.map(b => [b.id, b]))
   S.info = new Map()
   const autori = new Map()
@@ -3105,23 +3105,33 @@ const Adattivo = {
       for (const x of [...this.noti.keys()]) if (x.startsWith(p.cover + '|')) this.noti.delete(x)
       this.noti.set(k, c)
       this.salvaNoti()
-      if (this.chiave === k) this.metti(c)
+      // arrivato in ritardo: si mette solo se sei ancora lì (QA 15/12, Matteo: "si vede il momento in cui cambiano colore"
+      // tornando indietro). Se intanto sei passato altrove resta il colore che vedi; dalla volta dopo è già pronto
+      if (this.chiave === k && this.ancoraQui()) this.metti(c)
     } catch {} finally { this.inCorso.delete(k) }
   },
-  aggiorna(p) {
+  // da dove viene il colore che si aspetta: la pagina di un progetto (vale finché ci resti) o il brano partito (finché suona quello)
+  ancoraQui() {
+    const { vista, arg } = rotta(), c = S.coda[S.i]
+    return this.da === 'pagina' ? vista === 'progetto' && +arg === this.pid : !!c && c.pid === this.pid && !(vista === 'progetto' && +arg !== this.pid)
+  },
+  aggiorna(p, da = 'pagina') {
     if (Imp.get('colore', 'bianco') !== 'adattivo') return
+    this.pid = p ? p.id : null; this.da = da
     this.chiave = p && p.cover ? `${p.cover}|${p.modificato}` : ''
     const c = this.di(p)
-    if (c) this.metti(c)  // se non si sa ancora resta il colore di prima, poi arriva quello giusto (niente colore sbagliato in mezzo)
+    // il colore cambia solo quando apri un progetto o parte un brano: se è solo "ricordato" (sei tornato indietro, ridisegno
+    // della pagina) resta quello che vedi, anche se intanto è arrivato quello giusto (QA 15/12)
+    if (c && da !== 'tenuto') this.metti(c)
   },
   // in sottofondo, uno alla volta: i colori di tutti i progetti con la copertina, per averli pronti
   async preparaTutti() {
     if (Imp.get('colore', 'bianco') !== 'adattivo' || !S.lib || S.ospite) return
-    for (const p of S.lib.progetti) {
-      if (!p.cover || this.noti.has(`${p.cover}|${p.modificato}`)) continue
-      await this.calcola(p, `${p.cover}|${p.modificato}`)
-      await new Promise(r => setTimeout(r, 50))
-    }
+    // prima i progetti usati di recente, tre alla volta
+    const da = S.lib.progetti.filter(p => p.cover && !this.noti.has(`${p.cover}|${p.modificato}`))
+      .sort((a, b) => Math.max(b.ascoltato || 0, b.modificato || 0) - Math.max(a.ascoltato || 0, a.modificato || 0))
+    const lavora = async () => { for (let p; (p = da.shift());) await this.calcola(p, `${p.cover}|${p.modificato}`) }
+    await Promise.all([lavora(), lavora(), lavora()])
   },
   metti(c) { if (c === this.colore) return; this.colore = c; try { localStorage.setItem('inplace-adattivo-ora', c) } catch {} applicaColore(); disegnaOndaPannello() },
 }
@@ -3133,9 +3143,11 @@ function adattivoQui() {
   const { vista, arg } = rotta(), c = S.coda[S.i]
   let pid = +memo.get('inplace-adattivo') || null
   if (c && c.pid !== adattivoSuona) { adattivoSuona = c.pid; pid = c.pid }  // è partito un brano di un altro progetto
-  if (vista === 'progetto') pid = +arg
+  let da = 'tenuto'
+  if (c && c.pid === pid) da = 'suona'
+  if (vista === 'progetto') { pid = +arg; da = 'pagina' }
   if (pid !== (+memo.get('inplace-adattivo') || null)) memo.set('inplace-adattivo', pid ? String(pid) : null)
-  Adattivo.aggiorna(pid ? S.perId.get(pid) || null : null)
+  Adattivo.aggiorna(pid ? S.perId.get(pid) || null : null, da)
 }
 const hsl = (r, g, b) => {
   r /= 255; g /= 255; b /= 255

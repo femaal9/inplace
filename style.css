@@ -1182,3 +1182,22 @@ body.tema-copertina-grande .testa .avatar { border-radius: 50%; font-size: 84px;
 .lingua-benvenuto { justify-content: center; margin: 0 0 22px; }
 /* QA 15/12: il riquadro "Ancora niente" sotto il campo del link stava rientrato (40 px) rispetto al campo (16 px) */
 .link-condiviso ~ .vuoto { margin-left: 0; margin-right: 0; }
+/* QA 15/12 (Matteo, PC, pagina di un progetto condiviso: "vedo un po' di casini") */
+/* il cuore nascosto toglieva una casella alle righe: la durata finiva sotto la colonna sbagliata. Resta, invisibile */
+@container (min-width: 761px) { body.ospite .tl .tr .cuore { display: grid !important; visibility: hidden; } }
+/* la colonna Aggiunto (vuota per chi ascolta) non lascia più un buco tra Tonalità e durata */
+@container (min-width: 1001px) {
+  body.ospite .tr, body.ospite .tl-testa { grid-template-columns: 16px minmax(0, 4fr) 120px 44px 80px 24px 60px 28px; }
+  body.ospite .tr .nasc2, body.ospite .tl-testa .nasc2 { display: none; }
+}
+/* versione sempre allineata a destra della sua colonna, con lo stato (DEMO, MIX...) alla sua sinistra; intestazione visibile */
+@container (min-width: 481px) {
+  body.ospite .tr .ver { justify-content: flex-end; }
+  body.ospite .tl-testa .ver { visibility: visible; text-align: right; }
+}
+/* senza il play grande la riga dell'ordine era un vuoto alto 80 px */
+body.ospite .azioni { padding-top: 4px; padding-bottom: 8px; }
+/* mini-player sul telefono più staccato dal fondo: un filo di contorno chiaro e un'ombra morbida (15/12, Matteo) */
+@media (max-width: 760px) {
+  #player { background: color-mix(in srgb, var(--testo) 7%, var(--riq)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--testo) 14%, transparent), 0 4px 16px rgba(0, 0, 0, .45); }
+}
