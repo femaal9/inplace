@@ -555,6 +555,7 @@ function disegnaPagina() {
     autore: pagAutore, preferiti: pagPreferiti, condivisi: pagCondivisi, cartella: pagCartella }[vista] || pagHome
   $('#principale').innerHTML = pag(arg)
   $('#vai-home').classList.toggle('on', vista === '')
+  $('#lato-home').classList.toggle('on', vista === '' && !S.ospite)
   const scheda = ['cerca', 'progetti', 'libreria', 'progetto', 'autore', 'preferiti', 'cartella'].includes(vista) ? 'libreria' : vista === 'ascolta' ? 'condivisi' : vista
   $$('#schede a').forEach(a => a.classList.toggle('on', a.dataset.scheda === scheda))  // 15/12: Home · Progetti · Condivisi
   // si preparano i primi 10 s dei primi brani della pagina (uno alla volta, dal primo)
@@ -2650,6 +2651,7 @@ $('#lib-piu').addEventListener('click', e => {
 $('#vai-home').innerHTML = IC.casa
 $('#ic-cerca').innerHTML = IC.cerca
 $('#ic-libreria').innerHTML = IC.libreria
+$('#ic-home').innerHTML = IC.casaTab  // Home da computer (15/12, Matteo): in cima alla colonna, sopra Libreria
 $('#lib-piu').innerHTML = IC.piu
 $('#indietro').innerHTML = IC.indietro
 $('#ic-carica').innerHTML = IC.piuCerchio
