@@ -606,6 +606,7 @@ function disegnaPagina() {
   $('#vai-home').classList.toggle('on', vista === '')
   const scheda = ['cerca', 'progetti', 'libreria', 'progetto', 'autore', 'preferiti', 'cartella'].includes(vista) ? 'libreria' : vista === 'ascolta' ? 'condivisi' : vista
   $$('#schede a').forEach(a => a.classList.toggle('on', a.dataset.scheda === scheda))  // 15/12: Home · Progetti · Condivisi
+  adattivoQui()
   // si preparano i primi 10 s dei primi brani della pagina (uno alla volta, dal primo)
   const primi = S.ospite ? braniDi(1) : vista === 'progetto' ? braniDi(+arg) : vista === 'preferiti' ? preferiti() : vista === '' ? braniRecenti() : []
   setTimeout(() => primi.filter(suonabile).slice(0, Avvio.PER_PAGINA).forEach(b => Avvio.prepara(b.versione_id)), 300)
@@ -1420,7 +1421,7 @@ function disegnaPlayer() {
   if (!c) { document.title = 'In Place'; S.schermo = false; disegnaSchermo(); return }
   const b = S.perBrano.get(c.bid), p = S.perId.get(c.pid)
   $('#player').style.setProperty('--c', coloreDi(p))
-  Adattivo.aggiorna(p)
+  adattivoQui()
   const x = b ? S.info.get(b.id) : { nome: '', autori: [], interprete: '' }
   const cov = $('#pl-cover')
   cov.className = coverClasse(p)
@@ -3082,6 +3083,18 @@ const Adattivo = {
   salva(k, c) { this.cache.set(k, c); return c },
   metti(c) { if (c === this.colore) return; this.colore = c; applicaColore(); disegnaOndaPannello() },
 }
+// quale progetto dà il colore (15/12, Matteo: "il colore resta finché non si apre un altro progetto"): l'ultimo progetto
+// aperto o l'ultimo da cui è partito un brano; resta anche tornando in Home e riaprendo l'app. All'inizio bianco
+let adattivoSuona = null
+function adattivoQui() {
+  if (Imp.get('colore', 'bianco') !== 'adattivo' || S.ospite || !S.perId) return
+  const { vista, arg } = rotta(), c = S.coda[S.i]
+  let pid = +memo.get('inplace-adattivo') || null
+  if (c && c.pid !== adattivoSuona) { adattivoSuona = c.pid; pid = c.pid }  // è partito un brano di un altro progetto
+  if (vista === 'progetto') pid = +arg
+  if (pid !== (+memo.get('inplace-adattivo') || null)) memo.set('inplace-adattivo', pid ? String(pid) : null)
+  Adattivo.aggiorna(pid ? S.perId.get(pid) || null : null)
+}
 const hsl = (r, g, b) => {
   r /= 255; g /= 255; b /= 255
   const M = Math.max(r, g, b), m = Math.min(r, g, b), l = (M + m) / 2, d = M - m
@@ -3290,8 +3303,8 @@ async function impostazioni() {
       <div class="imp"><b>Sul dispositivo</b><small>${nOff ? `${nOff === 1 ? '1 brano' : nOff + ' brani'} offline · ` : 'Niente offline · '}${(spazio / 1e6).toFixed(spazio > 1e9 ? 0 : 1)} MB usati</small>
         ${nOff ? '<button class="btn" data-togli-tutto>Togli tutti i download</button>' : ''}</div>
       <div class="imp"><b>Colore</b>
-        <div class="imp-colori">${(temaAttivo()?.colori.accento ? [['tema', 'Del tema', temaAttivo().colori.accento], ...ACCENTI] : ACCENTI).map(([k, t, c]) => `<button data-imp="colore" data-val="${k}" class="${k === Imp.get('colore', 'bianco') ? 'on' : ''}" style="--col:${c}" title="${t}" aria-label="${t}"></button>`).join('')}<button data-imp="colore" data-val="adattivo" class="adattivo ${Imp.get('colore', 'bianco') === 'adattivo' ? 'on' : ''}" style="--col2:${Adattivo.colore !== '#F2F2F2' ? Adattivo.colore : '#FFD23F'}" title="Adattivo: prende il colore della copertina di quello che suoni" aria-label="Adattivo"></button></div>
-        <small>${Imp.get('colore', 'bianco') === 'adattivo' ? 'Adattivo: bianco, e quando suoni un brano prende il colore della copertina del suo progetto (l’ultimo cerchio).' : 'Il colore di tasti, brano in ascolto e waveform. L’ultimo cerchio è Adattivo: prende il colore della copertina di quello che suoni.'} Vale per questo dispositivo.</small></div>
+        <div class="imp-colori">${(temaAttivo()?.colori.accento ? [['tema', 'Del tema', temaAttivo().colori.accento], ...ACCENTI] : ACCENTI).map(([k, t, c]) => `<button data-imp="colore" data-val="${k}" class="${k === Imp.get('colore', 'bianco') ? 'on' : ''}" style="--col:${c}" title="${t}" aria-label="${t}"></button>`).join('')}<button data-imp="colore" data-val="adattivo" class="adattivo ${Imp.get('colore', 'bianco') === 'adattivo' ? 'on' : ''}" style="--col2:${Adattivo.colore !== '#F2F2F2' ? Adattivo.colore : '#FFD23F'}" title="Adattivo: prende il colore della copertina del progetto che apri o di quello che suoni" aria-label="Adattivo"></button></div>
+        <small>${Imp.get('colore', 'bianco') === 'adattivo' ? 'Adattivo: bianco; prende il colore della copertina del progetto che apri o del brano che suoni (l’ultimo cerchio).' : 'Il colore di tasti, brano in ascolto e waveform. L’ultimo cerchio è Adattivo: prende il colore della copertina del progetto che apri o di quello che suoni.'} Vale per questo dispositivo.</small></div>
       <div class="imp"><b>Tema</b>
         <div class="imp-scelta imp-temi">
           <button data-tema="" class="${temaAttivo() ? '' : 'on'}">Originale</button>
@@ -3311,7 +3324,7 @@ async function impostazioni() {
     if (b) {
       Imp.set(b.dataset.imp, b.dataset.val)
       if (b.dataset.imp === 'qualita-offline') Off.sincronizza()
-      if (b.dataset.imp === 'colore') { Adattivo.chiave = ''; if (Imp.get('colore') === 'adattivo') { const c = S.coda[S.i]; Adattivo.aggiorna(c ? S.perId.get(c.pid) : null) } applicaColore(); disegnaOndaPannello() }
+      if (b.dataset.imp === 'colore') { Adattivo.chiave = ''; if (Imp.get('colore') === 'adattivo') adattivoQui(); applicaColore(); disegnaOndaPannello() }
       return disegna()
     }
     if (e.target.closest('[data-tema]')) { usaTema(null); return disegna() }

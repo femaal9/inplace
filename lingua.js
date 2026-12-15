@@ -153,11 +153,11 @@ const Lingua = (() => {
     'Sul dispositivo': 'On this device', 'Niente offline': 'Nothing offline', 'Togli tutti i download': 'Remove all downloads',
     'Colore': 'Color', 'Del tema': 'Theme’s', 'Bianco': 'White', 'Giallo': 'Yellow', 'Lilla': 'Lilac', 'Azzurro': 'Light blue', 'Rosa': 'Pink',
     'Rosso': 'Red', 'Blu': 'Blue', 'Turchese': 'Turquoise', 'Adattivo': 'Adaptive',
-    'Adattivo: prende il colore della copertina di quello che suoni': 'Adaptive: takes the color of the cover of what you’re playing',
-    'Adattivo: bianco, e quando suoni un brano prende il colore della copertina del suo progetto (l’ultimo cerchio). Vale per questo dispositivo.':
-      'Adaptive: white, and when you play a track it takes the color of its project’s cover (the last circle). Applies to this device.',
-    'Il colore di tasti, brano in ascolto e waveform. L’ultimo cerchio è Adattivo: prende il colore della copertina di quello che suoni. Vale per questo dispositivo.':
-      'The color of buttons, the playing track and waveforms. The last circle is Adaptive: it takes the color of the cover of what you’re playing. Applies to this device.',
+    'Adattivo: prende il colore della copertina del progetto che apri o di quello che suoni': 'Adaptive: takes the color of the cover of the project you open or of what you’re playing',
+    'Adattivo: bianco; prende il colore della copertina del progetto che apri o del brano che suoni (l’ultimo cerchio). Vale per questo dispositivo.':
+      'Adaptive: white; it takes the color of the cover of the project you open or of the track you’re playing (the last circle). Applies to this device.',
+    'Il colore di tasti, brano in ascolto e waveform. L’ultimo cerchio è Adattivo: prende il colore della copertina del progetto che apri o di quello che suoni. Vale per questo dispositivo.':
+      'The color of buttons, the playing track and waveforms. The last circle is Adaptive: it takes the color of the cover of the project you open or of what you’re playing. Applies to this device.',
     'Tema': 'Theme', 'Carica tema…': 'Load theme…',
     'Un file .inplace-tema cambia colori, font e disposizione dell\'app. Vale per questo dispositivo; Originale torna all\'aspetto di In Place.':
       'An .inplace-tema file changes the app’s colors, fonts and layout. Applies to this device; Original goes back to the In Place look.',
