@@ -364,13 +364,14 @@ function contaPer(righe, campo) {
 
 function vistaLibreria() {
   const l = L(), perV = new Map(l.versioni.map(v => [v.id, v]))
-  const nver = contaPer(l.versioni, 'brano_id'), ncom = contaPer(l.commenti, 'versione_id')
+  const nver = contaPer(l.versioni, 'brano_id'), ncom = contaPer(l.commenti, 'versione_id'), ultima = new Map()
+  for (const v of l.versioni) ultima.set(v.brano_id, Math.max(ultima.get(v.brano_id) || 0, v.creato || 0))
   const brani = l.brani.map(b => {
     const v = perV.get(b.versione_attiva) || {}
     return { id: b.id, progetto_id: b.progetto_id, titolo: b.titolo, artista: b.artista || '', ordine: b.ordine, creato: b.creato, preferito: b.preferito ? 1 : 0,
       preferito_il: b.preferito_il, versione_id: v.id, etichetta: v.etichetta, stato: v.stato || null, bpm: v.bpm, bpm_auto: v.bpm_auto, tonalita: v.tonalita,
       tonalita_auto: v.tonalita_auto, durata: v.durata, audio: v.path ? 1 : 0, nver: nver.get(b.id) || 0, ncom: ncom.get(v.id) || 0,
-      ascolti: b.ascolti || 0, ascoltato: b.ascoltato || 0 }
+      ascolti: b.ascolti || 0, ascoltato: b.ascoltato || 0, aggiornato: ultima.get(b.id) || b.creato || 0 }
   }).sort((a, b) => a.progetto_id - b.progetto_id || a.ordine - b.ordine || a.id - b.id)
   const progetti = l.progetti.map(p => {
     const bs = brani.filter(b => b.progetto_id === p.id)
@@ -454,7 +455,7 @@ const ROTTE = {
     Archivio.cambia(l => {
       const x = l.progetti.find(y => y.id === n)
       if (!x) return
-      for (const k of ['titolo', 'artista', 'nota', 'fissato', 'cartella_id', 'sfondo', 'ordine_manuale', 'scaricabile']) if (k in d) x[k] = d[k]
+      for (const k of ['titolo', 'artista', 'nota', 'fissato', 'cartella_id', 'sfondo', 'ordine_manuale', 'ordine_brani', 'scaricabile']) if (k in d) x[k] = d[k]
       x.modificato = adesso()
     })
   },
@@ -481,7 +482,7 @@ const ROTTE = {
     Archivio.cambia(l => {
       ids.forEach((bid, i) => { const b = l.brani.find(x => x.id === bid && x.progetto_id === n); if (b) b.ordine = i })
       const p = l.progetti.find(x => x.id === n)
-      if (p) p.ordine_manuale = 1
+      if (p) { p.ordine_manuale = 1; p.ordine_brani = 'personale' }
       tocca(l, n)
     })
   },
@@ -628,8 +629,25 @@ function maiuscoloTitolo(t) {
 }
 // brani in ordine alfabetico (24/10, Matteo), ovunque: progetto, autore, link d'ascolto
 const perTitolo = (a, b) => titoloBase(a.titolo).localeCompare(titoloBase(b.titolo), 'it', { sensitivity: 'base', numeric: true }) || a.id - b.id
-// se Matteo trascina i brani per riordinarli, quel progetto tiene il suo ordine (ordine_manuale) finché non torna all'alfabetico
-const ordinePer = p => p && p.ordine_manuale ? (a, b) => a.ordine - b.ordine || a.id - b.id : perTitolo
+// ordine dei brani di un progetto (15/12, Matteo: menu a tendina "Ordina per"): p.ordine_brani. Trascinando si passa a 'personale'.
+// I progetti di prima hanno solo ordine_manuale (1 = personale, se no alfabetico). Vale anche per la scheda del link d'ascolto
+const modoOrdine = p => p && p.ordine_brani || (p && p.ordine_manuale ? 'personale' : 'alfabetico')
+// agg(b): quando è arrivata la sua ultima versione; alfa: il confronto per titolo (in app.js quello sul nome già scomposto)
+function confrontoBrani(modo, agg, alfa = perTitolo) {
+  const t = (x, y) => alfa(x, y)
+  return {
+    personale: (a, b) => a.ordine - b.ordine || a.id - b.id,
+    recenti: (a, b) => (b.creato || 0) - (a.creato || 0) || b.id - a.id,
+    vecchi: (a, b) => (a.creato || 0) - (b.creato || 0) || a.id - b.id,
+    aggiornati: (a, b) => agg(b) - agg(a) || t(a, b),
+    ascoltati: (a, b) => (b.ascolti || 0) - (a.ascolti || 0) || t(a, b),
+  }[modo] || t
+}
+function ordinePer(p) {
+  const ultima = new Map()
+  for (const v of L().versioni) ultima.set(v.brano_id, Math.max(ultima.get(v.brano_id) || 0, v.creato || 0))
+  return confrontoBrani(modoOrdine(p), b => ultima.get(b.id) || b.creato || 0)
+}
 const nomeVersione = (etichetta, stato) => pulisci(etichetta + (stato ? ' ' + stato.toUpperCase() : ''))
 
 function leggiNomeFile(nome, artistiNoti = []) {

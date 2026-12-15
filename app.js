@@ -238,7 +238,13 @@ async function caricaLib() {
 }
 const alfabetico = (a, b) => S.info.get(a.id).nome.localeCompare(S.info.get(b.id).nome, 'it', { sensitivity: 'base', numeric: true }) || a.id - b.id
 const braniDi = pid => S.lib.brani.filter(b => b.progetto_id === pid)
-  .sort(S.perId.get(pid)?.ordine_manuale ? (a, b) => a.ordine - b.ordine || a.id - b.id : alfabetico)
+  .sort(confrontoBrani(modoOrdine(S.perId.get(pid)), b => b.aggiornato || b.creato || 0, alfabetico))
+// "Ordina per" dei brani (15/12, Matteo): nei progetti si salva col progetto; nella pagina di un autore vale per il dispositivo
+const ORDINI_BRANI = { personale: 'Personalizzato', alfabetico: 'Alfabetico', recenti: 'Aggiunti di recente', vecchi: 'Aggiunti per primi',
+  aggiornati: 'Versione più recente', ascoltati: 'Più ascoltati' }
+const modoAutori = () => ORDINI_BRANI[memo.get('inplace-ordine-autori')] ? memo.get('inplace-ordine-autori') : 'alfabetico'
+const ordinaAutore = brani => brani.slice().sort(confrontoBrani(modoAutori(), b => b.aggiornato || b.creato || 0, alfabetico))
+const tastoOrdine = (modo, az) => `<button class="lib-ordine ordine-brani" data-az="${az}" title="Ordina i brani per">${esc(ORDINI_BRANI[modo])}${IC.ordine}</button>`
 const preferiti = () => S.lib.brani.filter(b => b.preferito).sort((a, b) => (b.preferito_il || 0) - (a.preferito_il || 0))
 // ordine della libreria (25/10, Matteo): ultimi ascoltati, alfabetico o personalizzato. I fissati restano sempre in cima
 const ORDINI = { ascoltati: 'Ultimi ascoltati', alfabetico: 'Alfabetico', personale: 'Personalizzato' }
@@ -828,6 +834,7 @@ function pagProgetto(arg) {
         <button class="ic ${p.fissato ? 'on' : ''}" data-az="fissa" title="${p.fissato ? 'Togli dai fissati' : 'Fissa in alto nella libreria'}">${IC.spillo}</button>
         <button class="ic" data-az="aggiungi" title="Aggiungi brani">${IC.piuCerchio}</button>
         <button class="ic" data-az="menu-progetto" title="Altre opzioni">${IC.altro}</button>
+        ${brani.length > 1 ? tastoOrdine(modoOrdine(p), 'ordine-brani') : ''}
       </div>
       <textarea class="campo nota-progetto" data-progetto="nota" rows="1" placeholder="Note del progetto">${esc(p.nota)}</textarea>
       ${tracklist(brani, { ordinabile: true })}
@@ -869,8 +876,8 @@ function pagAutore(chiave) {
         <div class="meta"><span>${nBrani(a.brani.length)} in ${a.progetti === 1 ? '1 progetto' : a.progetti + ' progetti'}${puo && S.lib.autori_condivisi?.[a.chiave]?.url ? ' • <b class="condiviso">Condiviso</b>' : ''}</span>${puo && haFoto ? '<button class="link-piccolo" data-az="togli-foto-autore">Togli foto</button>' : ''}</div></div>
     </section>
     <div class="dopo-testa" style="--c:${col}">
-      <div class="azioni">${bottonePlay(ctx, a.brani)}${puo ? `<button class="ic" data-az="menu-autore" title="Altre opzioni">${IC.altro}</button>` : ''}</div>
-      ${tracklist(a.brani, { multi: true })}
+      <div class="azioni">${bottonePlay(ctx, a.brani)}${puo ? `<button class="ic" data-az="menu-autore" title="Altre opzioni">${IC.altro}</button>` : ''}${a.brani.length > 1 ? tastoOrdine(modoAutori() === 'personale' ? 'alfabetico' : modoAutori(), 'ordine-autore') : ''}</div>
+      ${tracklist(ordinaAutore(a.brani), { multi: true })}
       ${spesso.length ? `<div class="pagina"><div class="sezione-t"><h2>Scrive spesso con</h2></div><div class="fila persone">${spesso.map(cardAutore).join('')}</div></div>` : ''}
     </div>`
 }
@@ -1839,7 +1846,6 @@ function menuProgetto(anchor) {
     { testo: p.scaricabile ? 'Blocca il download a chi ascolta' : 'Permetti il download a chi ascolta', az: 'scaricabile' },
     '-',
     { testo: 'Aggiungi brani', az: 'aggiungi' },
-    ...(p.ordine_manuale ? [{ testo: 'Ordina in ordine alfabetico', az: 'alfabetico' }] : []),
     { testo: p.fissato ? 'Togli dai fissati' : 'Fissa nella libreria', az: 'fissa' },
     Off.scelto('p', p.id) ? { testo: 'Togli da offline', az: 'offline', arg: 'p:' + p.id } : { testo: 'Rendi disponibile offline', az: 'offline', arg: 'p:' + p.id },
     '-',
@@ -2472,7 +2478,21 @@ document.addEventListener('click', async e => {
       }
       case 'scarica-o': return bRiga && scaricaOspite([bRiga])
       case 'scarica-tutti': return scaricaOspite($$('.tl .tr').map(r => S.perBrano.get(+r.dataset.b)).filter(b => b && b.url))  // nell'ordine della lista
-      case 'alfabetico': await api('PATCH', `/api/progetti/${pid}`, { ordine_manuale: 0 }); avviso('Brani in ordine alfabetico'); return ricarica()
+      case 'alfabetico': await api('PATCH', `/api/progetti/${pid}`, { ordine_manuale: 0, ordine_brani: 'alfabetico' }); avviso('Brani in ordine alfabetico'); return ricarica()
+      case 'ordine-brani': case 'ordine-autore': {
+        e.preventDefault()
+        const r = t.getBoundingClientRect(), prog = az === 'ordine-brani'
+        const ora = prog ? modoOrdine(S.perId.get(pid)) : modoAutori()
+        return menu(r.left, r.bottom + 6, [{ titoletto: 'Ordina per' }, ...Object.entries(ORDINI_BRANI).filter(([k]) => prog || k !== 'personale')
+          .map(([k, testo]) => ({ testo, az: prog ? 'ordina-brani' : 'ordina-autore', arg: k, on: ora === k }))], prog ? { pid } : {})
+      }
+      case 'ordina-autore': memo.set('inplace-ordine-autori', arg); return ridisegna()
+      case 'ordina-brani': {
+        // Personalizzato la prima volta parte dall'ordine che si stava guardando (come la libreria)
+        if (arg === 'personale') { await api('POST', `/api/progetti/${pid}/ordine`, { ids: braniDi(pid).map(b => b.id) }); return ricarica() }
+        await api('PATCH', `/api/progetti/${pid}`, { ordine_manuale: 0, ordine_brani: arg })
+        return ricarica()
+      }
       case 'revoca':
         if (!confirm('Interrompere la condivisione? Il link d’ascolto smette di funzionare per tutti quelli a cui l’hai mandato.')) return
         await revocaCondivisione(pid)

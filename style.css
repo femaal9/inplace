@@ -1113,3 +1113,5 @@ body.tema-copertina-grande .testa .avatar { border-radius: 50%; font-size: 84px;
 .ascoltatore-piede .link-btn { font-size: 12px; }
 /* link d'ascolto di un autore (15/12): foto tonda come nella pagina Autori */
 .cover.tonda { border-radius: 50%; }
+/* "Ordina per" dei brani (15/12): a destra nella riga delle azioni di progetto e autore */
+.azioni .ordine-brani { margin: 0 0 0 auto; }
