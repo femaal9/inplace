@@ -381,7 +381,7 @@ function vistaLibreria() {
     return { id: b.id, progetto_id: b.progetto_id, titolo: b.titolo, artista: b.artista || '', ordine: b.ordine, creato: b.creato, preferito: b.preferito ? 1 : 0,
       preferito_il: b.preferito_il, versione_id: v.id, etichetta: v.etichetta, stato: v.stato || null, bpm: v.bpm, bpm_auto: v.bpm_auto, tonalita: v.tonalita,
       tonalita_auto: v.tonalita_auto, durata: v.durata, audio: v.path ? 1 : 0, nver: nver.get(b.id) || 0, ncom: ncom.get(v.id) || 0,
-      ascolti: b.ascolti || 0, ascoltato: b.ascoltato || 0, aggiornato: ultima.get(b.id) || b.creato || 0, produttore: b.produttore || '' }
+      ascolti: b.ascolti || 0, ascoltato: b.ascoltato || 0, aggiornato: ultima.get(b.id) || b.creato || 0, produttore: b.produttore || '', crediti: b.crediti || null }
   }).sort((a, b) => a.progetto_id - b.progetto_id || a.ordine - b.ordine || a.id - b.id)
   const progetti = l.progetti.map(p => {
     const bs = brani.filter(b => b.progetto_id === p.id)
@@ -509,7 +509,7 @@ const ROTTE = {
       const x = l.brani.find(y => y.id === n)
       if (!x) return
       if ('preferito' in d) { x.preferito = d.preferito ? 1 : 0; x.preferito_il = d.preferito ? quando : null }
-      for (const k of ['titolo', 'artista', 'produttore', 'nota', 'versione_attiva']) if (k in d) x[k] = d[k]
+      for (const k of ['titolo', 'artista', 'produttore', 'crediti', 'nota', 'versione_attiva']) if (k in d) x[k] = d[k]
       if (nuovoP !== p) {
         // l'artista segue lo spostamento, se era quello del vecchio progetto (o mancava); se l'aveva scritto Matteo, resta
         if (!('artista' in d) && (!x.artista || chiaveNome(x.artista) === chiaveNome(artistaDi(p)))) x.artista = artistaDi(nuovoP)
@@ -709,6 +709,17 @@ function leggiNomeFile(nome, artistiNoti = []) {
 // l'artista di un progetto: il campo Artista, se no il nome del progetto (sotto il titolo dei brani smistati a mano)
 const artistaDi = p => (p && (p.artista || p.titolo)) || ''
 
+// credits (15/12): unisce due elenchi [{n, r, s}] senza perdere niente
+function uniscoCrediti(a, b) {
+  const out = (Array.isArray(a) ? a : []).map(c => ({ ...c, r: [...c.r] }))
+  for (const c of b || []) {
+    const x = out.find(y => chiaveNome(y.n) === chiaveNome(c.n))
+    if (!x) out.push({ ...c, r: [...c.r] })
+    else { for (const r of c.r) if (!x.r.includes(r)) x.r.push(r); if (c.s && !x.s) x.s = c.s }
+  }
+  return out
+}
+
 // pid: si sta caricando dentro un progetto (il file resta lì); artistaDefault: nome della cartella trascinata
 // separati (19/11, amico di Matteo): un doppione non diventa una versione ma un brano a parte, distinto dal numero di V
 // scheda (15/12): {titolo con gli autori tra parentesi, artista, stato, versione, produttore} scelti nella scheda di caricamento
@@ -741,7 +752,13 @@ async function caricaBounce(file, { pid = null, artistaDefault = '', progresso, 
       ris = await collegaAudioDropbox(attiva.id, file, progresso)
       if (info.stato || info.versione) await api('PATCH', `/api/versioni/${attiva.id}`, { ...(info.stato && { stato: info.stato }), ...(info.versione && { etichetta: info.versione }) })
     } else ris = await nuovaVersioneDropbox(b.id, file, progresso, scheda)
-    if (scheda && scheda.produttore) Archivio.cambia(lb => { const x = lb.brani.find(y => y.id === b.id); if (x) x.produttore = scheda.produttore })
+    // una versione nuova non cancella i credits che il brano ha già: si aggiungono solo persone e ruoli nuovi
+    if (scheda && (scheda.produttore || scheda.crediti?.length)) Archivio.cambia(lb => {
+      const x = lb.brani.find(y => y.id === b.id)
+      if (!x) return
+      if (scheda.produttore && !x.produttore) x.produttore = scheda.produttore
+      if (scheda.crediti?.length) x.crediti = uniscoCrediti(x.crediti, scheda.crediti)
+    })
   } else {
     const { blob, ext } = await preparaAudio(file)
     const etichetta = info.versione || 'V1', stato = info.stato
@@ -750,7 +767,7 @@ async function caricaBounce(file, { pid = null, artistaDefault = '', progresso, 
     Archivio.cambia(lb => {
       const ordine = Math.max(-1, ...lb.brani.filter(x => x.progetto_id === pidX).map(x => x.ordine)) + 1
       lb.brani.push({ id: bid, progetto_id: pidX, titolo: maiuscoloTitolo(info.titolo), artista: info.artista || artistaDi(p), ordine, versione_attiva: vid, nota: '', creato: ora, preferito: 0, preferito_il: null,
-        ...(info.produttore ? { produttore: info.produttore } : {}) })
+        ...(info.produttore ? { produttore: info.produttore } : {}), ...(info.crediti?.length ? { crediti: info.crediti } : {}) })
       lb.versioni.push({ id: vid, brano_id: bid, etichetta, stato, path: m.path_display, nome_file: file.name, dimensione: blob.size, creato: ora })
       tocca(lb, pidX)
     })

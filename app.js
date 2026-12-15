@@ -229,6 +229,17 @@ async function caricaLib() {
       const e = autori.get(k)
       e.forme[a] = (e.forme[a] || 0) + 1
       e.brani.push(b)
+      e.scrive = true
+    }
+    // credits (15/12): anche produttori, musicisti e ingegneri hanno la loro pagina coi brani in cui ci sono
+    if (!S.ospite) for (const c of creditiDi(b, x)) {
+      const k = norm(c.n)
+      if (!k || x.autori.some(a => norm(a) === k)) continue
+      if (!autori.has(k)) autori.set(k, { chiave: k, forme: {}, brani: [] })
+      const e = autori.get(k)
+      e.forme[c.n] = (e.forme[c.n] || 0) + 1
+      if (!e.brani.includes(b)) e.brani.push(b)
+      e.ruoli = new Set([...(e.ruoli || []), ...c.r])
     }
   }
   for (const e of autori.values()) {
@@ -238,7 +249,7 @@ async function caricaLib() {
     e.progetti = new Set(e.brani.map(b => b.progetto_id)).size
     e.brani.sort(alfabetico)
   }
-  S.autori = [...autori.values()].sort((a, b) => b.brani.length - a.brani.length || a.nome.localeCompare(b.nome))
+  S.autori = [...autori.values()].filter(e => e.scrive).sort((a, b) => b.brani.length - a.brani.length || a.nome.localeCompare(b.nome))
   S.perAutore = autori
 }
 const alfabetico = (a, b) => S.info.get(a.id).nome.localeCompare(S.info.get(b.id).nome, 'it', { sensitivity: 'base', numeric: true }) || a.id - b.id
@@ -861,11 +872,11 @@ function pagAutore(chiave) {
   const spesso = [...con].sort((x, y) => y[1] - x[1]).slice(0, 8).map(([k]) => S.perAutore.get(k)).filter(Boolean)
   const puo = !S.ospite, haFoto = !!urlFotoAutore(a)
   return `<section class="testa" style="--c:${col}">${puo ? `<div class="avatar-cambia" data-az="foto-autore" title="${haFoto ? 'Cambia foto' : 'Metti una foto'}">${avatarHtml(a, 'cambiabile')}</div>` : avatarHtml(a)}
-      <div class="info"><span class="tipo">Autore</span><h1 class="titolo-grande">${esc(a.nome)}</h1>
+      <div class="info"><span class="tipo">${a.scrive ? 'Autore' : esc(RUOLI.filter(([k]) => a.ruoli?.has(k)).map(([k]) => NOMI_RUOLI[k]).join(' • ') || 'Credits')}</span><h1 class="titolo-grande">${esc(a.nome)}</h1>
         <div class="meta"><span>${nBrani(a.brani.length)} in ${a.progetti === 1 ? '1 progetto' : a.progetti + ' progetti'}${puo && S.lib.autori_condivisi?.[a.chiave]?.url ? ' • <b class="condiviso">Condiviso</b>' : ''}</span>${puo && haFoto ? '<button class="link-piccolo" data-az="togli-foto-autore">Togli foto</button>' : ''}</div></div>
     </section>
     <div class="dopo-testa" style="--c:${col}">
-      <div class="azioni">${bottonePlay(ctx, a.brani)}${puo ? `<button class="ic" data-az="menu-autore" title="Altre opzioni">${IC.altro}</button>` : ''}${a.brani.length > 1 ? tastoOrdine(modoAutori() === 'personale' ? 'alfabetico' : modoAutori(), 'ordine-autore') : ''}</div>
+      <div class="azioni">${bottonePlay(ctx, a.brani)}${puo && a.scrive ? `<button class="ic" data-az="menu-autore" title="Altre opzioni">${IC.altro}</button>` : ''}${a.brani.length > 1 ? tastoOrdine(modoAutori() === 'personale' ? 'alfabetico' : modoAutori(), 'ordine-autore') : ''}</div>
       ${tracklist(ordinaAutore(a.brani), { multi: true })}
       ${spesso.length ? `<div class="pagina"><div class="sezione-t"><h2>Scrive spesso con</h2></div><div class="fila persone">${spesso.map(cardAutore).join('')}</div></div>` : ''}
     </div>`
@@ -950,6 +961,10 @@ function pannello() {
         <label>Tonalità<input class="campo" data-versione="tonalita" value="${esc(v.tonalita ?? '')}" placeholder="${esc(v.tonalita_auto ? v.tonalita_auto + ' (auto)' : '—')}"></label>
       </div>
       <button class="btn" data-az="analizza" ${v.audio ? '' : 'disabled'} title="Stima BPM e tonalità dall'audio">Analizza l'audio</button>
+    </div>
+    <div class="carta crediti"><h3>Credits<button class="btn" data-az="crediti-brano" title="Esporta i credits in PDF, per la distribuzione">PDF</button></h3>
+      ${(() => { const art = b.artista || x.interprete || p.artista || '', cr = creditiDi(b, x)
+        return `${art ? `<div class="cr-riga"><a href="#/progetto/${p.id}">${esc(art)}</a><small>Artista principale</small></div>` : ''}${cr.map(c => `<div class="cr-riga"><a href="#/autore/${encodeURIComponent(norm(c.n))}">${esc(c.n)}</a><small>${esc(ruoliScritti(c))}</small></div>`).join('')}${cr.length ? '' : `<p class="muted cr-vuoto">Autori, produttore, musicisti, mix e master: aggiungili con la matita</p>`}` })()}
     </div>
     <div class="carta"><h3>Commenti · ${esc(v.etichetta)}</h3>
       <div class="commenti">${v.commenti.length ? v.commenti.map(m => `
@@ -1835,6 +1850,7 @@ function menuProgetto(anchor) {
     { testo: p.scaricabile ? 'Blocca il download a chi ascolta' : 'Permetti il download a chi ascolta', az: 'scaricabile' },
     '-',
     { testo: 'Aggiungi brani', az: 'aggiungi' },
+    { testo: 'Esporta i credits (PDF)', az: 'crediti-progetto' },
     { testo: p.fissato ? 'Togli dai fissati' : 'Fissa nella libreria', az: 'fissa' },
     Off.scelto('p', p.id) ? { testo: 'Togli da offline', az: 'offline', arg: 'p:' + p.id } : { testo: 'Rendi disponibile offline', az: 'offline', arg: 'p:' + p.id },
     '-',
@@ -1974,42 +1990,89 @@ async function caricaBrani(pid, files, cartella = '') {
 // artista solo se è già noto (o il progetto in cui si carica, o la cartella trascinata). Il resto vuoto, a mano.
 // Restituisce Map(file → {titolo (con gli autori tra parentesi), artista, autori, produttore, versione, stato}) o null se annullata
 const STATI_SCHEDA = ['demo', 'prod', 'rec', 'premix', 'mix', 'master']
+// CREDITS (15/12, Matteo, "come Spotify"): per ogni brano chi ha fatto cosa. brano.crediti = [{n: nome, r: [ruoli], s: strumento}]
+// Gli autori (compositore e/o paroliere) restano anche tra parentesi nel titolo, come sempre: così la sezione Autori,
+// i link degli autori e i titoli dei file non cambiano. I produttori restano anche nel campo produttore.
+const RUOLI = [['compositore', 'Compositore'], ['paroliere', 'Paroliere'], ['produttore', 'Produttore'],
+  ['musicista', 'Musicista'], ['mix', 'Mix'], ['master', 'Master']]
+const NOMI_RUOLI = { compositore: 'Compositore', paroliere: 'Paroliere', produttore: 'Produttore', musicista: 'Musicista',
+  mix: 'Ingegnere del mix', master: 'Ingegnere del mastering' }
+const SCRIVE = r => r.includes('compositore') || r.includes('paroliere')
+const ruoliScritti = c => c.r.map(r => r === 'musicista' && c.s ? c.s : NOMI_RUOLI[r]).join(' • ')
+const listaNomi = s => String(s || '').split(/\s*,\s*|\s*&\s*/).map(x => x.trim()).filter(Boolean)
+// i credits di un brano: quelli salvati, tenuti in linea col titolo (autori) e col campo produttore
+function creditiDi(b, x = S.info.get(b.id) || scomponi(b.titolo)) {
+  const cr = (Array.isArray(b.crediti) ? b.crediti : []).filter(c => c && c.n && Array.isArray(c.r))
+    .map(c => ({ n: String(c.n), r: c.r.filter(r => NOMI_RUOLI[r]), s: c.s || '' }))
+  const nelTitolo = new Set(x.autori.map(norm))
+  for (const c of cr) if (SCRIVE(c.r) && !nelTitolo.has(norm(c.n))) c.r = c.r.filter(r => r !== 'compositore' && r !== 'paroliere')
+  for (const a of x.autori) {
+    const c = cr.find(y => norm(y.n) === norm(a))
+    if (!c) cr.push({ n: a, r: ['compositore', 'paroliere'], s: '' })
+    else if (!SCRIVE(c.r)) c.r.unshift('compositore', 'paroliere')
+  }
+  if (!cr.some(c => c.r.includes('produttore'))) for (const n of listaNomi(b.produttore)) {
+    const c = cr.find(y => norm(y.n) === norm(n))
+    if (c) c.r.push('produttore'); else cr.push({ n, r: ['produttore'], s: '' })
+  }
+  const ordine = c => Math.min(...c.r.map(r => RUOLI.findIndex(([k]) => k === r)))
+  return cr.filter(c => c.r.length).map(c => ({ ...c, r: RUOLI.map(([k]) => k).filter(k => c.r.includes(k)) }))
+    .sort((a, b) => ordine(a) - ordine(b) || perNome(a.n, b.n))
+}
 function precompila(f, pid, cartella) {
   const lib = Archivio.lib, p = pid && S.perId.get(pid)
   const noti = [...lib.progetti.flatMap(x => [x.titolo, x.artista]), ...lib.brani.map(b => b.artista)].filter(Boolean)
   const r = leggiNomeFile(f.name, noti)
   const sicuro = r.artistaNoto
-  let titolo = sicuro ? r.titolo : r.base, autori = ''
+  let titolo = sicuro ? r.titolo : r.base, autori = []
   const par = titolo.match(/\s*\(([^()]*)\)\s*$/)
-  if (par && !ETICHETTA.test(par[1].trim()) && !/^(feat|ft|with|prod)\b/i.test(par[1].trim())) { autori = par[1].split(/\s*,\s*|\s*&\s*/).filter(Boolean).join(', '); titolo = titolo.slice(0, par.index).trim() }
+  if (par && !ETICHETTA.test(par[1].trim()) && !/^(feat|ft|with|prod)\b/i.test(par[1].trim())) { autori = listaNomi(par[1]); titolo = titolo.slice(0, par.index).trim() }
   const artista = sicuro ? r.artista : p ? (p.artista || p.titolo) : cartella || ''
-  return { titolo, artista, autori, produttore: '', versione: r.versione || '', stato: r.stato || '' }
+  // gli autori tra parentesi sono sicuri come autori; compositore o paroliere non si sa: si segnano tutti e due, si tolgono a mano
+  return { titolo, artista, crediti: autori.map(n => ({ n, r: ['compositore', 'paroliere'], s: '' })), versione: r.versione || '', stato: r.stato || '' }
 }
 const versioneScritta = v => { const m = String(v || '').trim().match(/^v?\s*(\d{1,3})$/i); return m ? 'V' + +m[1] : String(v || '').trim().slice(0, 20) }
+const rigaCredito = (c = { n: '', r: [], s: '' }) => `<div class="sc-cr">
+    <div class="sc-cr-testa"><input class="sc-cr-nome" value="${esc(c.n)}" list="sc-persone" placeholder="Nome" spellcheck="false">
+      <button type="button" class="ic sc-cr-via" data-cr-via title="Togli">${IC.chiudi}</button></div>
+    <div class="sc-ruoli">${RUOLI.map(([k, t]) => `<button type="button" class="chip-r ${c.r.includes(k) ? 'on' : ''}" data-ruolo="${k}">${t}</button>`).join('')}
+      <input class="sc-cr-strum" value="${esc(c.s || '')}" placeholder="Strumento" spellcheck="false" ${c.r.includes('musicista') ? '' : 'hidden'}></div></div>`
 // i campi della scheda (caricamento e matita, 15/12): uguali nei due casi
 function campiScheda(d, i, legenda, segnapostoVer = 'V1') {
   return `<fieldset class="sc-file" data-i="${i}">
     ${legenda ? `<legend>${esc(legenda)}</legend>` : ''}
     <label class="sc-largo">Titolo<input name="titolo" value="${esc(d.titolo)}" required spellcheck="false"></label>
     <label>Artista<input name="artista" value="${esc(d.artista)}" list="sc-artisti" spellcheck="false"></label>
-    <label>Autori<input name="autori" value="${esc(d.autori)}" list="sc-autori" placeholder="Rossi, Bianchi" spellcheck="false"></label>
-    <label>Produttore<input name="produttore" value="${esc(d.produttore)}" list="sc-produttori" spellcheck="false"></label>
     <div class="sc-coppia">
       <label>Versione<input name="versione" value="${esc(d.versione)}" placeholder="${segnapostoVer}" spellcheck="false"></label>
       <label>Stato<select name="stato"><option value="">—</option>${STATI_SCHEDA.map(s => `<option value="${s}" ${d.stato === s ? 'selected' : ''}>${s.toUpperCase()}</option>`).join('')}</select></label>
-    </div></fieldset>`
+    </div>
+    <div class="sc-largo sc-crediti"><span class="sc-et">Credits</span>
+      <div class="sc-cr-lista">${d.crediti.map(rigaCredito).join('')}</div>
+      <button type="button" class="btn sc-cr-piu" data-cr-piu>${IC.piu} Aggiungi persona</button></div></fieldset>`
 }
 function elenchiScheda() {
   const lib = Archivio.lib
   const elenco = (xs, id) => `<datalist id="${id}">${[...new Set(xs.filter(Boolean).map(x => x.trim()))].sort((a, b) => a.localeCompare(b, 'it')).map(x => `<option value="${esc(x)}">`).join('')}</datalist>`
   return elenco([...lib.progetti.map(x => x.artista || x.titolo), ...lib.brani.map(b => b.artista)], 'sc-artisti')
-    + elenco(S.autori.map(a => a.nome), 'sc-autori') + elenco(lib.brani.map(b => b.produttore), 'sc-produttori')
+    + elenco([...S.perAutore.values()].map(a => a.nome), 'sc-persone')
 }
-// valori scritti: il titolo riprende gli autori tra parentesi in fondo, come sempre
+// valori scritti: il titolo riprende gli autori (compositori e parolieri) tra parentesi in fondo, come sempre
 function valoriScheda(fs) {
   const v = n => fs.querySelector(`[name="${n}"]`).value.trim()
-  const visti = new Set(), autori = v('autori').split(/\s*,\s*/).filter(a => a && !visti.has(norm(a)) && visti.add(norm(a))).sort(perNome).join(', ')
-  return { titolo: v('titolo') + (autori ? ` (${autori})` : ''), artista: v('artista'), produttore: v('produttore'),
+  const crediti = [], visti = new Map()
+  for (const r of $$('.sc-cr', fs)) {
+    const n = $('.sc-cr-nome', r).value.trim().replace(/[(),]/g, ' ').replace(/\s+/g, ' ').trim()
+    const ruoli = $$('.chip-r.on', r).map(x => x.dataset.ruolo), s = ruoli.includes('musicista') ? $('.sc-cr-strum', r).value.trim() : ''
+    if (!n || !ruoli.length) continue
+    const gia = visti.get(norm(n))
+    if (gia) { for (const x of ruoli) if (!gia.r.includes(x)) gia.r.push(x); if (s && !gia.s) gia.s = s; continue }
+    const c = { n, r: ruoli, ...(s ? { s } : {}) }
+    visti.set(norm(n), c); crediti.push(c)
+  }
+  const autori = crediti.filter(c => SCRIVE(c.r)).map(c => c.n).sort(perNome).join(', ')
+  return { titolo: v('titolo') + (autori ? ` (${autori})` : ''), artista: v('artista'),
+    produttore: crediti.filter(c => c.r.includes('produttore')).map(c => c.n).join(', '), crediti,
     versione: v('versione') ? versioneScritta(v('versione')) : null, stato: v('stato') || null }
 }
 // apre la scheda; alla conferma risolve con l'elenco dei fieldset, se no con null
@@ -2025,7 +2088,19 @@ function apriScheda(titolo, intro, corpo, bottone) {
     const form = $('form', fondo)
     const fine = v => { fondo.remove(); ok(v) }
     form.addEventListener('submit', e => { e.preventDefault(); fine($$('.sc-file', form)) })
-    fondo.addEventListener('click', e => { if (e.target.closest('[data-annulla]') || e.target === fondo) fine(null) })
+    form.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.sc-cr input')) e.preventDefault() })
+    fondo.addEventListener('click', e => {
+      const ch = e.target.closest('.chip-r')
+      if (ch) {
+        ch.classList.toggle('on')
+        if (ch.dataset.ruolo === 'musicista') { const s = $('.sc-cr-strum', ch.closest('.sc-cr')); s.hidden = !ch.classList.contains('on'); if (!s.hidden) s.focus() }
+        return
+      }
+      if (e.target.closest('[data-cr-via]')) return e.target.closest('.sc-cr').remove()
+      const piu = e.target.closest('[data-cr-piu]')
+      if (piu) { const l = $('.sc-cr-lista', piu.closest('.sc-crediti')); l.insertAdjacentHTML('beforeend', rigaCredito()); return $('.sc-cr:last-child .sc-cr-nome', l).focus() }
+      if (e.target.closest('[data-annulla]') || e.target === fondo) fine(null)
+    })
     fondo.addEventListener('keydown', e => { if (e.key === 'Escape') fine(null) })
     setTimeout(() => { const t = $('input[name="titolo"]', form); t.focus(); t.select() }, 50)
   })
@@ -2043,8 +2118,7 @@ async function modificaBrano(bid) {
   if (!b || !x) return
   const m = b.titolo.match(/\s*\(([^()]*)\)\s*$/)
   const base = m && !ETICHETTA.test(m[1].trim()) ? b.titolo.slice(0, m.index).trim() : b.titolo.trim()
-  const d = { titolo: base, artista: b.artista || x.interprete || '', autori: x.autori.join(', '), produttore: b.produttore || '',
-    versione: b.etichetta || '', stato: b.stato || '' }
+  const d = { titolo: base, artista: b.artista || x.interprete || '', crediti: creditiDi(b, x), versione: b.etichetta || '', stato: b.stato || '' }
   const fs = await apriScheda('Modifica brano', '', campiScheda(d, 0, ''), 'Salva')
   if (!fs) return
   const n = valoriScheda(fs[0])
@@ -2054,6 +2128,7 @@ async function modificaBrano(bid) {
     if (n.titolo !== b.titolo) db.titolo = n.titolo
     if (n.artista !== (b.artista || '')) db.artista = n.artista
     if (n.produttore !== (b.produttore || '')) db.produttore = n.produttore
+    if (JSON.stringify(n.crediti) !== JSON.stringify(b.crediti || null)) db.crediti = n.crediti
     if (Object.keys(db).length) await api('PATCH', `/api/brani/${bid}`, db)
     const dv = {}
     if (b.versione_id && n.versione && n.versione !== b.etichetta) dv.etichetta = n.versione
@@ -2062,6 +2137,32 @@ async function modificaBrano(bid) {
     if (Object.keys(db).length || Object.keys(dv).length) avviso('Brano aggiornato')
   } catch (e) { sbaglio(e) }
   ricarica()
+}
+
+// PDF dei credits (15/12, Matteo: "per consegnare alla distribuzione i crediti corretti"): un foglio pulito, si stampa
+// o si salva come PDF dal browser. Un brano dal pannello, o tutti i brani di un progetto dal suo menu ⋯
+function stampaCrediti(brani, titolo) {
+  const righe = brani.map(b => {
+    const x = S.info.get(b.id) || scomponi(b.titolo), cr = creditiDi(b, x), art = b.artista || x.interprete || artistaDi(S.perId.get(b.progetto_id))
+    const gruppo = (t, l) => l.length ? `<h3>${t}</h3><table>${l.map(c => `<tr><td>${esc(c.n)}</td><td>${esc(c.r)}</td></tr>`).join('')}</table>` : ''
+    const di = ks => cr.filter(c => c.r.some(r => ks.includes(r))).map(c => ({ n: c.n, r: c.r.filter(r => ks.includes(r)).map(r => r === 'musicista' && c.s ? c.s : NOMI_RUOLI[r]).join(', ') }))
+    return `<section><h2>${esc(x.nome)}</h2><p class="art">${esc(art)}</p>
+      ${gruppo('Interpreti', [...(art ? [{ n: art, r: 'Artista principale' }] : []), ...di(['musicista'])])}
+      ${gruppo('Scrittura', di(['compositore', 'paroliere']))}
+      ${gruppo('Produzione e tecnica', di(['produttore', 'mix', 'master']))}
+      ${cr.length ? '' : '<p class="vuoto">Nessun credit inserito</p>'}</section>`
+  }).join('')
+  let f = $('#foglio-stampa')
+  if (!f) { f = document.createElement('div'); f.id = 'foglio-stampa'; document.body.append(f) }
+  const oggi = new Date().toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })
+  f.innerHTML = `<header><b>Credits</b><span>${esc(titolo)}</span><small>${oggi}</small></header>${righe}`
+  const prima = document.title
+  document.title = `Credits - ${titolo}`  // diventa il nome del PDF
+  document.body.classList.add('stampa-crediti')
+  const fine = () => { document.body.classList.remove('stampa-crediti'); document.title = prima; window.removeEventListener('afterprint', fine) }
+  window.addEventListener('afterprint', fine)
+  if (IN_APP) { window.__fineStampa = fine; allApp({ tipo: 'stampa', titolo: document.title }) }  // l'app stampa col foglio di iOS
+  else setTimeout(() => { window.print(); setTimeout(fine, 1000) }, 50)
 }
 
 function scegliDestinazione(files) {
@@ -2671,6 +2772,7 @@ document.addEventListener('click', async e => {
         try { await revocaCondivisioneAutore(rotta().arg); avviso('Condivisione interrotta') } catch (e) { sbaglio(e) }
         return ricarica()
       case 'aggiungi': return scegliAudio(true, f => caricaBrani(pid, f))
+      case 'crediti-progetto': return braniDi(pid).length ? stampaCrediti(braniDi(pid), S.perId.get(pid).titolo) : avviso('Nessun brano nel progetto', true)
       case 'fissa': await api('PATCH', `/api/progetti/${pid}`, { fissato: S.perId.get(pid).fissato ? 0 : 1 }); return ricarica()
       case 'colore': await api('PATCH', `/api/progetti/${pid}`, { sfondo: (S.perId.get(pid).sfondo % 10) + 1 }); return ricarica()
       case 'cover': $('#scegli-cover').value = ''; return $('#scegli-cover').click()
@@ -2716,6 +2818,7 @@ document.addEventListener('click', async e => {
         return ricarica()
       }
       case 'modifica-brano': return modificaBrano(pb.id)
+      case 'crediti-brano': return stampaCrediti([S.perBrano.get(pb.id) || pb], scomponi(pb.titolo).nome)
       case 'analizza': {
         const v = pb.versioni.find(x => x.id === pb.versione_attiva)
         t.disabled = true

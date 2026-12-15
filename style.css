@@ -1139,3 +1139,49 @@ body.tema-copertina-grande .testa .avatar { border-radius: 50%; font-size: 84px;
 .sc-coppia { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .scheda-carica .fondo-modale { gap: 8px; position: sticky; bottom: -20px; background: var(--hover); padding: 14px 0 0; margin-top: 16px; }
 @media (max-width: 760px) { .sc-file { grid-template-columns: 1fr; } .sc-file input, .sc-file select { font-size: 16px; height: 40px; } }
+
+/* credits (15/12): nella scheda, persone con i loro ruoli */
+.sc-crediti { display: grid; gap: 8px; }
+.sc-et { font-size: 12px; font-weight: 600; color: var(--tenue); }
+.sc-cr-lista { display: grid; gap: 8px; }
+.sc-cr-lista:empty { display: none; }
+.sc-cr { background: color-mix(in srgb, var(--testo) 4%, var(--hover)); border-radius: 8px; padding: 8px; display: grid; gap: 8px; }
+.sc-cr-testa { display: flex; align-items: center; gap: 4px; }
+.sc-file .sc-cr-nome { flex: 1; min-width: 0; }
+.sc-cr-via { flex: none; }
+.sc-cr-via svg { width: 14px; height: 14px; }
+.sc-ruoli { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip-r { height: 28px; padding: 0 11px; border-radius: 14px; font-size: 12px; font-weight: 600; color: var(--tenue);
+  border: 1px solid color-mix(in srgb, var(--testo) 20%, var(--riq)); background: transparent; }
+.chip-r:hover { color: var(--testo); border-color: var(--testo); }
+.chip-r.on { background: var(--testo); color: var(--riq); border-color: var(--testo); }
+.sc-file .sc-cr-strum { width: 130px; height: 28px; font-size: 13px; }
+.sc-cr-piu { justify-self: start; height: 30px; font-size: 13px; }
+.sc-cr-piu svg { width: 12px; height: 12px; }
+/* credits nel pannello, come Spotify: nome (cliccabile) e sotto i ruoli */
+.carta.crediti .cr-riga { display: flex; flex-direction: column; gap: 2px; padding: 6px 0; }
+.carta.crediti .cr-riga a { font-weight: 700; font-size: 15px; width: fit-content; }
+.carta.crediti .cr-riga a:hover { text-decoration: underline; }
+.carta.crediti .cr-riga small { color: var(--tenue); font-size: 13px; }
+.cr-vuoto { margin: 4px 0 0; font-size: 13px; }
+
+/* foglio dei credits da stampare o salvare in PDF */
+#foglio-stampa { display: none; }
+@media print {
+  body.stampa-crediti { display: block !important; background: #fff !important; color: #111 !important; }
+  body.stampa-crediti > *:not(#foglio-stampa) { display: none !important; }
+  body.stampa-crediti #foglio-stampa { display: block; font-family: system-ui, -apple-system, Helvetica, Arial, sans-serif; color: #111; padding: 0; }
+  #foglio-stampa header { display: flex; align-items: baseline; gap: 12px; border-bottom: 2px solid #111; padding-bottom: 8px; margin-bottom: 18px; }
+  #foglio-stampa header b { font-size: 22px; }
+  #foglio-stampa header span { font-size: 16px; flex: 1; }
+  #foglio-stampa header small { font-size: 11px; color: #666; }
+  #foglio-stampa section { break-inside: avoid; margin-bottom: 22px; }
+  #foglio-stampa h2 { font-size: 17px; margin: 0; }
+  #foglio-stampa .art { margin: 2px 0 8px; color: #444; font-size: 13px; }
+  #foglio-stampa h3 { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: #777; margin: 10px 0 4px; }
+  #foglio-stampa table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  #foglio-stampa td { padding: 3px 0; border-bottom: 1px solid #e5e5e5; vertical-align: top; }
+  #foglio-stampa td:first-child { width: 45%; font-weight: 600; }
+  #foglio-stampa .vuoto { font-size: 12px; color: #888; }
+  @page { margin: 16mm; }
+}
