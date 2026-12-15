@@ -73,6 +73,8 @@ function quando(t) {
   return d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: d.getFullYear() === oggi.getFullYear() ? undefined : 'numeric' })
 }
 const nBrani = n => n === 1 ? '1 brano' : `${n} brani`
+// sotto il nome di un progetto (15/12, Matteo: per CIL si leggeva "Cil" e non il numero): i brani sempre, l'artista solo se dice qualcosa in più del titolo
+const sottoProgetto = p => [p.artista && norm(p.artista) !== norm(p.titolo) && p.artista, nBrani(p.n_brani)].filter(Boolean).join(' · ')
 const bpmDi = v => v && (v.bpm || v.bpm_auto)
 const keyDi = v => v && (v.tonalita || v.tonalita_auto) || ''
 // "92 BPM · Am": per chi ascolta dal link, sotto il titolo (da telefono le colonne BPM e Tonalità non ci sono) e nel player
@@ -415,7 +417,7 @@ function disegnaLibreria(dove = $('#lib-lista')) {
       + `<a class="voce ${vista === 'preferiti' ? 'attiva' : ''} ${S.contesto === 'preferiti' && c ? 'suona' : ''}" href="#/preferiti">
         <div class="cover preferiti">${IC.cuorePieno}</div><span class="vt"><b>Preferiti</b><small>${IC.spillo}${S.ospite ? '' : iconaOffline(preferiti(), Off.scelto('pref'))}Playlist · ${nBrani(np)}</small></span></a>`
       + progettiOrdinati().map(p => `<a class="voce ${vista === 'progetto' && +arg === p.id ? 'attiva' : ''} ${c && c.pid === p.id ? 'suona' : ''} ${p.fissato ? 'fissato' : ''}" href="#/progetto/${p.id}" data-p="${p.id}" ${pers ? 'draggable="false"' : ''}>
-        ${coverHtml(p)}<span class="vt"><b>${esc(p.titolo)}</b><small>${p.fissato ? IC.spillo : ''}${S.ospite ? '' : iconaOffline(braniDi(p.id), Off.scelto('p', p.id))}Progetto · ${esc(p.artista || nBrani(p.n_brani))}</small></span>
+        ${coverHtml(p)}<span class="vt"><b>${esc(p.titolo)}</b><small>${p.fissato ? IC.spillo : ''}${S.ospite ? '' : iconaOffline(braniDi(p.id), Off.scelto('p', p.id))}Progetto · ${esc(sottoProgetto(p))}</small></span>
         ${c && c.pid === p.id && !A.paused ? `<span class="suono">${IC.volume}</span>` : ''}
         ${pers && !p.fissato ? `<span class="maniglia" data-az="maniglia" title="Trascina per spostare">${IC.maniglia}</span>` : ''}</a>`).join('')
   }
@@ -733,7 +735,7 @@ function pagCerca() {
     const ctx = eAutore ? 'autore:' + primo.chiave : 'progetto:' + primo.id
     alto = `<a class="principale-ris" href="${eAutore ? '#/autore/' + encodeURIComponent(primo.chiave) : '#/progetto/' + primo.id}">
       ${eAutore ? avatarHtml(primo) : coverHtml(primo)}<b>${esc(eAutore ? primo.nome : primo.titolo)}</b>
-      <small>${eAutore ? nBrani(primo.brani.length) : esc(primo.artista || nBrani(primo.n_brani))}<span class="chip">${eAutore ? 'Autore' : 'Progetto'}</span></small>
+      <small>${eAutore ? nBrani(primo.brani.length) : esc(sottoProgetto(primo))}<span class="chip">${eAutore ? 'Autore' : 'Progetto'}</span></small>
       <button class="pv" data-suona="${esc(ctx)}">${suonaCtx(ctx) ? IC.pausa : IC.play}</button></a>`
   }
   return `<div class="pagina sopra">
