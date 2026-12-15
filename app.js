@@ -181,6 +181,9 @@ function scomponi(titolo) {
   }
   const d = t.match(/^(.*?)\s+-\s*(.*)$/)
   if (d) { t = d[1].trim(); interprete = d[2].trim() }
+  // autori scritti prima dell'artista, "TITOLO (Rossi, Bianchi) - Artista": anche qui fuori dal titolo (15/12)
+  const m2 = !autori.length && t.match(/\s*\(([^()]*)\)\s*$/)
+  if (m2 && !ETICHETTA.test(m2[1].trim())) { autori = m2[1].split(/\s*,\s*|\s*&\s*/).map(a => a.trim()).filter(Boolean).sort(perNome); t = t.slice(0, m2.index).trim() }
   return { nome: (t || String(titolo || '')).toLocaleUpperCase('it'), interprete, tag, autori }  // titoli sempre in maiuscolo
 }
 // 26/10, Matteo: nome artista sotto il titolo del brano sempre in MAIUSCOLO, solo a schermo (i dati restano come sono)
@@ -312,6 +315,10 @@ function ridisegnaPresto() { cancelAnimationFrame(attesaDisegno); attesaDisegno 
 document.addEventListener('focusout', () => setTimeout(() => S.sporco && ridisegna(), 0))
 document.addEventListener('pointerdown', () => { premuto = true }, true)
 document.addEventListener('pointerup', () => { premuto = false; setTimeout(() => S.sporco && ridisegna(), 50) }, true)
+// su iPhone uno scorrimento finisce con pointercancel, non pointerup: senza questo "premuto" restava acceso e la pagina
+// (e il player) non si ridisegnava più fino al tocco dopo (15/12, Matteo: il player non passava al brano successivo)
+document.addEventListener('pointercancel', () => { premuto = false; setTimeout(() => S.sporco && ridisegna(), 50) }, true)
+document.addEventListener('visibilitychange', () => { premuto = false })
 
 function rotta() {
   const m = location.hash.match(/^#\/(\w*)\/?(.*)$/) || []
@@ -923,18 +930,9 @@ function pannello() {
     ${coverHtml(p, 'pn-cover')}
     <canvas id="onda-pn" data-v="${v.id}" title="${v.audio ? 'Clicca per ascoltare da qui' : ''}"></canvas>
     <div class="pn-tempi"><span id="pn-ora">${suonaQuesta ? tempo(A.currentTime) : '0:00'}</span><span>${tempo(v.durata)}</span></div>
-    <div class="pn-titolo"><input class="campo" data-brano="titolo" value="${esc(b.titolo)}" spellcheck="false" title="Titolo (gli autori tra parentesi in fondo)">
+    <div class="pn-titolo"><div class="pn-tt"><b class="pn-nome">${esc(x.nome)}</b><span class="pn-art">${esc(maiu(b.artista || x.interprete || p.artista || ''))}</span></div>
+      <button class="ic matita-pn" data-az="modifica-brano" title="Modifica titolo, artista, autori...">${IC.matita}</button>
       <button class="ic cuore ${lb.preferito ? 'on' : ''}" data-az="cuore" data-arg="${b.id}">${lb.preferito ? IC.cuorePieno : IC.cuore}</button></div>
-    <input class="campo pn-artista" data-brano="artista" value="${esc(b.artista || '')}" placeholder="Artista" spellcheck="false">
-    <input class="campo pn-artista pn-produttore" data-brano="produttore" value="${esc(b.produttore || '')}" placeholder="Produttore" spellcheck="false" title="Produttore">
-    <p class="pn-sotto">${[!b.artista && x.interprete && esc(maiu(x.interprete)), x.autori.map(a => `<a href="#/autore/${encodeURIComponent(norm(a))}">${esc(a)}</a>`).join(', ')].filter(Boolean).join(' · ') || (b.artista ? '' : esc(p.titolo))}</p>
-    <div class="carta"><h3>Info</h3>
-      <div class="pn-meta">
-        <label>BPM<input class="campo" data-versione="bpm" inputmode="decimal" value="${v.bpm ?? ''}" placeholder="${v.bpm_auto ? Math.round(v.bpm_auto) + ' (auto)' : '—'}"></label>
-        <label>Tonalità<input class="campo" data-versione="tonalita" value="${esc(v.tonalita ?? '')}" placeholder="${esc(v.tonalita_auto ? v.tonalita_auto + ' (auto)' : '—')}"></label>
-      </div>
-      <button class="btn" data-az="analizza" ${v.audio ? '' : 'disabled'} title="Stima BPM e tonalità dall'audio">Analizza l'audio</button>
-    </div>
     <div class="carta"><h3>Versioni <button class="btn" data-az="nuova-versione">${IC.piu} Nuova</button></h3>
       <div class="versioni">${b.versioni.slice().reverse().map(y => `
         <div class="ver-riga ${c && c.vid === y.id ? 'in-ascolto' : ''}" data-v="${y.id}">
@@ -946,8 +944,12 @@ function pannello() {
           ${b.versioni.length > 1 ? `<button class="ic" data-az="elimina-versione" title="Elimina versione">${IC.cestino}</button>` : '<span></span>'}
         </div>`).join('')}</div>
     </div>
-    <div class="carta"><h3>Testo</h3>
-      <textarea class="campo" data-brano="nota" rows="8" placeholder="Il testo del brano">${esc(b.nota)}</textarea>
+    <div class="carta"><h3>Info</h3>
+      <div class="pn-meta">
+        <label>BPM<input class="campo" data-versione="bpm" inputmode="decimal" value="${v.bpm ?? ''}" placeholder="${v.bpm_auto ? Math.round(v.bpm_auto) + ' (auto)' : '—'}"></label>
+        <label>Tonalità<input class="campo" data-versione="tonalita" value="${esc(v.tonalita ?? '')}" placeholder="${esc(v.tonalita_auto ? v.tonalita_auto + ' (auto)' : '—')}"></label>
+      </div>
+      <button class="btn" data-az="analizza" ${v.audio ? '' : 'disabled'} title="Stima BPM e tonalità dall'audio">Analizza l'audio</button>
     </div>
     <div class="carta"><h3>Commenti · ${esc(v.etichetta)}</h3>
       <div class="commenti">${v.commenti.length ? v.commenti.map(m => `
@@ -961,6 +963,9 @@ function pannello() {
         <label class="chk"><input type="checkbox" name="a_tempo" ${suonaQuesta ? 'checked' : ''} ${v.audio ? '' : 'disabled'}> al minuto <b data-ora-commento>${tempo(suonaQuesta ? A.currentTime : 0)}</b></label>
         <div class="fila-c"><input name="testo" placeholder="Scrivi un commento" autocomplete="off"><button class="btn pieno">Invia</button></div>
       </form>
+    </div>
+    <div class="carta"><h3>Testo</h3>
+      <textarea class="campo" data-brano="nota" rows="8" placeholder="Il testo del brano">${esc(b.nota)}</textarea>
     </div>
     <div class="pn-fondo"><button class="btn pericolo" data-az="elimina-brano">${IC.cestino} Elimina brano</button></div>`
   el.scrollTop = su
@@ -1290,14 +1295,15 @@ async function vai(i) {
     const veloce = u => !/^blob:/.test(u) && Avvio.parti(c, u)
     if (subito) { if (veloce(subito)) parti(true); else { A.src = subito; parti() } }
     else {
-      ridisegna()
+      ridisegna(); if (S.sporco) disegnaPlayer()
       let u
       try { u = await sorgente(c.vid) } catch (e) { return sbaglio(e) }
       if (S.coda[S.i] !== c) return
       if (veloce(u)) parti(true); else { A.src = u; parti() }
     }
   }
-  ridisegna()
+  // il player cambia brano sempre, anche se la pagina aspetta (un campo in uso, un dito sullo schermo)
+  ridisegna(); if (S.sporco) disegnaPlayer()
   if (S.ospite) {  // chi ascolta da un link: la waveform viene dalla scheda
     const bo = S.lib.brani.find(x => x.versione_id === c.vid)
     S.dett = bo && bo.picchi ? { id: c.vid, picchi: bo.picchi, commenti: [] } : null
@@ -1398,7 +1404,7 @@ function disegnaPlayer() {
   cov.className = coverClasse(p)
   const uc = urlCover(p)
   cov.style.backgroundImage = uc ? `url('${uc}')` : ''
-  $('#pl-titolo').textContent = x.nome + (b && b.nver > 1 && c.etichetta ? ` (${c.etichetta})` : '')
+  $('#pl-titolo').textContent = x.nome  // solo il titolo (15/12, Matteo): niente parentesi accanto
   $('#pl-titolo').href = `#/progetto/${c.pid}`
   $('#pl-sub').textContent = artistaAutori((b && b.artista) || x.interprete, x.autori) || (p && p.titolo) || ''
   sessione(c, x, $('#pl-sub').textContent, p, uc)
@@ -2709,6 +2715,7 @@ document.addEventListener('click', async e => {
         avviso(`${n} bloccato`)
         return ricarica()
       }
+      case 'modifica-brano': return modificaBrano(pb.id)
       case 'analizza': {
         const v = pb.versioni.find(x => x.id === pb.versione_attiva)
         t.disabled = true

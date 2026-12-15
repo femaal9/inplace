@@ -316,8 +316,15 @@ body.trascina-file .zona-file, body.trascina-file .vuoto { border-color: var(--v
 .pn-cover { width: 100%; aspect-ratio: 1; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
 #onda-pn { width: 100%; height: 26px; margin: 14px 0 2px; display: block; cursor: pointer; touch-action: none; }
 .pn-tempi { display: flex; justify-content: space-between; font-size: 11px; color: var(--tenue); font-variant-numeric: tabular-nums; }
-.pn-titolo { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
-.pn-titolo .campo { font-size: 22px; font-weight: 800; letter-spacing: -0.01em; margin-left: -6px; }
+.pn-titolo { display: flex; align-items: center; gap: 4px; margin: 14px 0 16px; }
+/* stile Spotify (15/12, Matteo): titolo grande e artista sotto, senza autori né produttore; si modifica con la matita */
+.pn-tt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pn-nome { font-size: 22px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pn-art { font-size: 14px; color: var(--tenue); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pn-art:empty { display: none; }
+.matita-pn { color: var(--tenue); }
+.matita-pn:hover { color: var(--testo); }
+.matita-pn svg { width: 16px; height: 16px; }
 .pn-sotto { color: var(--tenue); margin: 0 0 16px; }
 .pn-sotto a:hover { color: var(--testo); text-decoration: underline; }
 .carta { background: var(--hover); border-radius: 8px; padding: 16px; margin-bottom: 12px; }
