@@ -5,6 +5,13 @@
 
 export const ORIGINS = ["https://femaal9.github.io", "http://localhost:8790", "capacitor://localhost"];  // capacitor: l'app iOS (15/12)
 export const MAX_TESTO = 1000;
+// filtro dei commenti (15/12, regola 1.2 dell'App Store): insulti, odio, minacce. STESSA lista e funzione in app.js (offensivo)
+const PAROLE_VIETATE = ['vaffanculo', 'fanculo', 'stronz', 'coglion', 'troia', 'troie', 'puttan', 'zoccol', 'mignott', 'frocio', 'froci.',
+  'ricchion', 'negro.', 'negra.', 'terron', 'mongoloid', 'pompin', 'sborr', 'ammazzati', 'ti ammazzo', 'ucciditi', 'suicidati',
+  'fuck you', 'fuck off', 'motherfuck', 'cunt', 'whore', 'slut', 'bitch', 'faggot', 'nigg', 'retard', 'kill yourself', 'kys.', 'tranny'];
+const RE_VIETATE = new RegExp('(?:^|[^a-z])(?:' + PAROLE_VIETATE.map(p => p.replace(/\.$/, '').split('').map(c => c === ' ' ? '[^a-z]*' : c + '+').join('') + (p.endsWith('.') ? '(?![a-z])' : '')).join('|') + ')');
+export const offensivo = s => RE_VIETATE.test(String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[013457@$]/g, c => ({0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', $: 's'})[c]));
 export const MAX_NOME = 40;
 export const MAX_PER_LINK = 3000;
 export const K_RE = /^[0-9a-f]{64}$/;

@@ -3652,6 +3652,15 @@ function segnalaCommento(k) {
   const corpo = `Segnalo questo commento su In Place.\n\nNome: ${k.n}\nCommento: ${k.t}\nRiferimento: ${(S.ospite && S.ospite.k || '').slice(0, 16)}-${k.id}\n\nMotivo:`
   location.href = `mailto:${CONTATTO}?subject=${encodeURIComponent('Segnalazione commento')}&body=${encodeURIComponent(corpo)}`
 }
+// filtro dei commenti (15/12, regola 1.2 dell'App Store): insulti, odio, minacce. Non le parolacce da studio ("cazzo che bella").
+// STESSA lista e stessa funzione in functions/_lib.js (offensivo): il server rifiuta comunque, qui si avvisa prima di inviare.
+// Ogni lettera può ripetersi (fuuuck), 0/1/3/4/5/@/$ valgono come lettere; le voci che finiscono con "." sono parole intere.
+const PAROLE_VIETATE = ['vaffanculo', 'fanculo', 'stronz', 'coglion', 'troia', 'troie', 'puttan', 'zoccol', 'mignott', 'frocio', 'froci.',
+  'ricchion', 'negro.', 'negra.', 'terron', 'mongoloid', 'pompin', 'sborr', 'ammazzati', 'ti ammazzo', 'ucciditi', 'suicidati',
+  'fuck you', 'fuck off', 'motherfuck', 'cunt', 'whore', 'slut', 'bitch', 'faggot', 'nigg', 'retard', 'kill yourself', 'kys.', 'tranny']
+const RE_VIETATE = new RegExp('(?:^|[^a-z])(?:' + PAROLE_VIETATE.map(p => p.replace(/\.$/, '').split('').map(c => c === ' ' ? '[^a-z]*' : c + '+').join('') + (p.endsWith('.') ? '(?![a-z])' : '')).join('|') + ')')
+const offensivo = s => RE_VIETATE.test(String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .replace(/[013457@$]/g, c => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', $: 's' })[c]))
 const miei = { get: () => { try { return JSON.parse(memo.get('bounces-miei-commenti') || '{}') } catch { return {} } },
   set: o => memo.set('bounces-miei-commenti', JSON.stringify(o)) }
 
@@ -3661,6 +3670,7 @@ function finestraCommento() {
   if (!o || !o.commenti || !b) return
   if (!b.vr) return avviso('Su questo brano i commenti non sono ancora attivi: chiedi a chi ti ha mandato il link di riaprire In Place', true)
   const secondi = Math.round(A.currentTime * 10) / 10, nome = memo.get('bounces-nome-ospite') || ''
+  const regoleOk = memo.get('inplace-regole') === '1'  // regole accettate una volta su questo dispositivo
   const x = S.info.get(b.id)
   chiudiMenu()
   const m = document.createElement('div')
@@ -3681,6 +3691,7 @@ function finestraCommento() {
     <form class="co-form">
       <input name="nome" placeholder="Nome o soprannome" maxlength="40" autocomplete="name" value="${esc(nome)}" ${nome ? 'hidden' : ''}>
       <input name="testo" placeholder="Scrivi un commento" maxlength="1000" autocomplete="off">
+      ${regoleOk ? '' : `<label class="co-regole"><input type="checkbox" name="regole"><span><span>Accetto le regole dei commenti: niente insulti, odio, minacce o contenuti offensivi. Chi non le rispetta viene bloccato.</span> <a href="privacy.html#regole" target="_blank" rel="noopener">Regole</a></span></label>`}
       <div class="fila-c"><button class="btn pieno">Invia</button><button type="button" class="btn" data-co-chiudi>Chiudi</button></div>
     </form>
     <div class="co-lista">${lista()}</div>`
@@ -3719,11 +3730,14 @@ function finestraCommento() {
     const n = f.nome.value.trim(), testo = f.testo.value.trim()
     if (!n) { f.nome.hidden = false; return f.nome.focus() }
     if (!testo) return f.testo.focus()
+    if (f.regole && !f.regole.checked) return avviso('Per commentare accetta le regole dei commenti', true)
+    if (offensivo(n + ' ' + testo)) return avviso('Il commento contiene parole non ammesse: riscrivilo', true)
     const bt = $('button.pieno', f)
     bt.disabled = true
     try {
       const r = await Ospiti.chiama('commenti', { k: o.k, v: b.vr, s: secondi, t: testo, n })
       memo.set('bounces-nome-ospite', n)
+      memo.set('inplace-regole', '1')
       const mie = miei.get(); mie[r.id] = r.chiave; miei.set(mie)
       o.commenti.push({ id: r.id, v: b.vr, s: secondi, t: testo, n, c: r.creato })
       chiudiMenu()
@@ -3731,7 +3745,8 @@ function finestraCommento() {
       schermoDisegnato = ''; disegnaSchermo(); disegnaPunti()
     } catch (err) {
       bt.disabled = false
-      avviso(err.codice === 'RATE' ? 'Troppi commenti di fila: riprova tra un po’' : 'Commento non inviato: controlla la connessione', true)
+      avviso(err.codice === 'RATE' ? 'Troppi commenti di fila: riprova tra un po’'
+        : err.codice === 'PAROLE' ? 'Il commento contiene parole non ammesse: riscrivilo' : 'Commento non inviato: controlla la connessione', true)
     }
   })
 }

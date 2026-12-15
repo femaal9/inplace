@@ -828,6 +828,10 @@ body.ospite.con-commenti #player.vuoto-pl #pl-commenta { display: none; }
 /* check legale 10/12: link a privacy e licenze, informativa sotto la finestra dei commenti */
 .nota-ospite a, .co-privacy a, .imp small a { color: inherit; text-decoration: underline; }
 .co-privacy { font-size: 12px; margin: 4px 0 10px; }
+/* regole dei commenti (15/12, App Store 1.2): casella da spuntare la prima volta, quadratino alla prima riga del testo */
+.co-regole { display: flex; gap: 10px; align-items: flex-start; margin: 0 12px 12px; font-size: 12px; line-height: 18px; color: var(--tenue); text-align: left; cursor: pointer; }
+.menu.finestra .co-regole input { flex: none; width: 18px; height: 18px; margin: 0; padding: 0; accent-color: var(--acc); }
+.co-regole a { color: inherit; text-decoration: underline; }
 
 /* In Place (11/12): titoli in Space Grotesk come l'icona, al posto del grassetto stretto di sistema */
 .logo, .logo-grande, .saluto, .titolo-grande, .lib-titolo, .benvenuto h1, .modale h3, .sc-titolo, .pl-titolo, .testa .tipo {

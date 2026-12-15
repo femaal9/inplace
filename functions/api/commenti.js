@@ -1,4 +1,4 @@
-import {json, fail, sha, rand, limited, readBody, link, pulisci, K_RE, MAX_TESTO, MAX_NOME, MAX_PER_LINK} from "../_lib.js";
+import {json, fail, sha, rand, limited, readBody, link, pulisci, K_RE, MAX_TESTO, MAX_NOME, MAX_PER_LINK, offensivo} from "../_lib.js";
 
 // GET /api/commenti?k=...  → {commenti: [{id, v, s, t, n, c}]} (tutti quelli del link, dal più vecchio)
 export async function onRequestGet({request, env}){
@@ -18,6 +18,7 @@ export async function onRequestPost({request, env}){
   const s = b.s == null || b.s === "" ? null : Number(b.s);
   if(!K_RE.test(k) || !Number.isSafeInteger(v) || v < 0 || !t || !n || (s != null && !(s >= 0 && s < 86400))) return fail("BAD", 400);
   if(await limited(db, request, "scrivi", 120)) return fail("RATE", 429);
+  if(offensivo(n + " " + t)) return fail("PAROLE", 422);  // filtro dei commenti (App Store 1.2)
   if(!await link(db, k)) return fail("NO_LINK", 404);
   const quanti = await db.prepare("SELECT COUNT(*) AS n FROM commenti WHERE k = ?").bind(k).first();
   if((quanti?.n || 0) >= MAX_PER_LINK) return fail("FULL", 409);
