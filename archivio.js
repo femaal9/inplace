@@ -6,6 +6,14 @@
 const DROPBOX_CHIAVE = 'n4cc976oiv2lwlt'
 const LIBRERIA = '/.bounces/libreria.json'
 const RITORNO = location.origin + location.pathname
+// i link d'ascolto puntano sempre al sito (15/12, per l'app iOS): dentro l'app l'indirizzo è capacitor://localhost e chi riceve
+// il link non saprebbe aprirlo. Sul sito, in locale per le prove, resta l'indirizzo della pagina
+const SITO = 'https://femaal9.github.io/inplace/'
+const BASE_LINK = /^https?:$/.test(location.protocol) ? RITORNO : SITO
+// dentro l'app per iPhone (15/12): Dropbox si collega col foglio di sistema e torna con lo schema degli SDK Dropbox (InPlaceApp.swift)
+const IN_APP = /InPlaceApp\//.test(navigator.userAgent) && !!window.webkit?.messageHandlers?.inplace
+const RITORNO_DBX = IN_APP ? 'db-n4cc976oiv2lwlt://2/token' : RITORNO
+const allApp = m => { try { window.webkit.messageHandlers.inplace.postMessage(m) } catch {} }
 // server dei commenti di chi ascolta da un link (Cloudflare, 20/11). Vuoto = commenti degli artisti spenti
 const COMMENTI_API = 'https://bounces-3qh.pages.dev/api/'
 
@@ -41,10 +49,12 @@ const Dbx = {
     const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)))
     sessionStorage.setItem('bounces-verifier', verifier)
     const sfida = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)))
-    location.href = 'https://www.dropbox.com/oauth2/authorize?' + new URLSearchParams({
+    const url = 'https://www.dropbox.com/oauth2/authorize?' + new URLSearchParams({
       client_id: DROPBOX_CHIAVE, response_type: 'code', code_challenge: sfida, code_challenge_method: 'S256',
-      token_access_type: 'offline', redirect_uri: RITORNO,
+      token_access_type: 'offline', redirect_uri: RITORNO_DBX,
     })
+    if (IN_APP) allApp({ tipo: 'dropbox', url })
+    else location.href = url
   },
 
   // al rientro da Dropbox l'indirizzo ha ?code=...: si scambia col token e si pulisce l'indirizzo
@@ -56,7 +66,7 @@ const Dbx = {
     const r = await fetch('https://api.dropboxapi.com/oauth2/token', {
       method: 'POST',
       body: new URLSearchParams({ code: q.get('code'), grant_type: 'authorization_code', client_id: DROPBOX_CHIAVE,
-        code_verifier: sessionStorage.getItem('bounces-verifier') || '', redirect_uri: RITORNO }),
+        code_verifier: sessionStorage.getItem('bounces-verifier') || '', redirect_uri: RITORNO_DBX }),
     })
     const j = await r.json()
     if (!r.ok) throw new Error(j.error_description || 'Collegamento a Dropbox non riuscito')
@@ -557,6 +567,19 @@ const ROTTE = {
     Archivio.cambia(l => { l.commenti.push({ id, versione_id: n, secondi: d.secondi ?? null, testo, creato }); tocca(l, b.progetto_id) })
     return { id }
   },
+  // blocca chi ha scritto un commento dal link (15/12, regola 1.2 dell'App Store): via tutti i suoi commenti, qui e sul server,
+  // e quelli nuovi col suo nome non entrano più
+  'POST commenti/:id/blocca': n => {
+    const m = L().commenti.find(x => x.id === n)
+    if (!m || !m.ospite || !m.autore) return
+    const chi = norm(m.autore), suoi = L().commenti.filter(x => x.ospite && norm(x.autore) === chi)
+    for (const x of suoi) Ospiti.cancella(x).catch(() => {})
+    const ids = new Set(suoi.map(x => x.id))
+    Archivio.cambia(l => {
+      l.commenti = l.commenti.filter(x => !ids.has(x.id))
+      l.ospiti_bloccati = [...new Set([...(l.ospiti_bloccati || []), m.autore])]
+    })
+  },
   'DELETE commenti/:id': n => {
     const m = L().commenti.find(x => x.id === n)
     if (m && m.ospite) Ospiti.cancella(m).catch(() => {})
@@ -871,7 +894,7 @@ async function attivaCondivisione(pid) {
   }
   // nella ?a=... e non dopo il #: WhatsApp da PC (Web/Desktop) perde la parte dopo il # e l'artista vedeva "Collega Dropbox" (20/11)
   await Ospiti.registra(pid).catch(e => console.warn('commenti', e))
-  return RITORNO + '?a=' + await comprimi(JSON.stringify({ m: c.diretto }))
+  return BASE_LINK + '?a=' + await comprimi(JSON.stringify({ m: c.diretto }))
 }
 
 // spegne il link d'ascolto: la scheda e i link pubblici dei file smettono di funzionare
@@ -933,7 +956,7 @@ async function attivaCondivisioneAutore(chiave, nome) {
     c = L().autori_condivisi[chiave]
   }
   await Ospiti.registraC(rifAutore(chiave)).catch(e => console.warn('commenti', e))
-  return RITORNO + '?a=' + await comprimi(JSON.stringify({ m: c.diretto }))
+  return BASE_LINK + '?a=' + await comprimi(JSON.stringify({ m: c.diretto }))
 }
 async function revocaCondivisioneAutore(chiave) {
   const c = (L().autori_condivisi || {})[chiave]
@@ -1020,7 +1043,8 @@ const Ospiti = {
         const { commenti } = await this.chiama('commenti?k=' + k)
         const visto = r.c().ultimo_ospite || 0
         const vids = new Set(L().versioni.map(v => v.id))
-        const da = commenti.filter(m => m.id > visto && vids.has(m.v))
+        const bloccati = new Set((L().ospiti_bloccati || []).map(norm))  // chi il produttore ha bloccato (15/12, regole App Store)
+        const da = commenti.filter(m => m.id > visto && vids.has(m.v) && !bloccati.has(norm(m.n)))
         const max = Math.max(visto, ...commenti.map(m => m.id))
         if (max === visto) continue
         // da: da quale link arriva il commento, se è quello di un autore (serve per cancellarlo dal server)

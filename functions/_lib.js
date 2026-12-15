@@ -3,7 +3,7 @@
 // Un link d'ascolto è identificato da k = SHA-256 di "bounces:" + indirizzo della sua scheda su Dropbox (lo sa solo chi ha il link).
 // Il produttore registra il link con un suo segreto (solo l'impronta sta qui): serve per cancellare i commenti.
 
-export const ORIGINS = ["https://femaal9.github.io", "http://localhost:8790"];
+export const ORIGINS = ["https://femaal9.github.io", "http://localhost:8790", "capacitor://localhost"];  // capacitor: l'app iOS (15/12)
 export const MAX_TESTO = 1000;
 export const MAX_NOME = 40;
 export const MAX_PER_LINK = 3000;

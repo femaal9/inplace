@@ -978,7 +978,7 @@ function pannello() {
           ${m.secondi != null ? `<button class="tempo" data-t="${m.secondi}" title="Vai a questo punto">${tempo(m.secondi)}</button>` : '<span class="tempo senza-t">—</span>'}
           <p>${m.autore ? `<b class="autore-c">${esc(m.autore)}</b> ` : ''}${esc(m.testo)}</p>
           <button class="ic" data-az="elimina-commento" title="Elimina">${IC.chiudi}</button>
-          <small>${quando(m.creato)}</small>
+          <small>${quando(m.creato)}${m.ospite && m.autore ? ` · <button class="link-btn" data-az="blocca-ospite">Blocca ${esc(m.autore)}</button>` : ''}</small>
         </div>`).join('') : '<p class="muted" style="margin:0 8px 4px">Nessun commento. Mentre ascolti, scrivi qui: resta segnato il minuto.</p>'}</div>
       <form class="nuovo-commento" data-v="${v.id}">
         <label class="chk"><input type="checkbox" name="a_tempo" ${suonaQuesta ? 'checked' : ''} ${v.audio ? '' : 'disabled'}> al minuto <b data-ora-commento>${tempo(suonaQuesta ? A.currentTime : 0)}</b></label>
@@ -2631,6 +2631,13 @@ document.addEventListener('click', async e => {
       }
       case 'elimina-brano': return eliminaBrano(pb.id)
       case 'elimina-commento': await api('DELETE', `/api/commenti/${+t.closest('.commento').dataset.c}`); return ricarica()
+      case 'blocca-ospite': {
+        const n = t.textContent.replace(/^Blocca\s+/, '')
+        if (!confirm(`Bloccare ${n}? Spariscono tutti i suoi commenti e quelli nuovi col suo nome non arrivano più.`)) return
+        await api('POST', `/api/commenti/${+t.closest('.commento').dataset.c}/blocca`)
+        avviso(`${n} bloccato`)
+        return ricarica()
+      }
       case 'analizza': {
         const v = pb.versioni.find(x => x.id === pb.versione_attiva)
         t.disabled = true
@@ -3035,6 +3042,21 @@ window.addEventListener('online', riprovaRete)
 setInterval(riprovaRete, 30000)
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw', e))
 
+// app per iPhone (15/12): "Apri con In Place" su un file audio. Arriva a pezzi in base64 (InPlaceApp.swift, passaFile)
+// e finisce come "Carica bounce": progetto e brano letti dal nome. Serve Dropbox collegato
+const fileInArrivo = new Map()
+window.__inplaceFile = (nome, b64, fine) => {
+  const pezzi = fileInArrivo.get(nome) || []
+  pezzi.push(Uint8Array.from(atob(b64), c => c.charCodeAt(0)))
+  fileInArrivo.set(nome, pezzi)
+  if (!fine) return
+  fileInArrivo.delete(nome)
+  if (!Dbx.collegato()) return avviso('Collega Dropbox per caricare i bounce in In Place', true)
+  const est = (nome.match(/\.(\w+)$/) || [])[1] || ''
+  const tipo = { wav: 'audio/wav', mp3: 'audio/mpeg', m4a: 'audio/mp4', aif: 'audio/aiff', aiff: 'audio/aiff', flac: 'audio/flac' }[est.toLowerCase()] || 'audio/*'
+  caricaBrani(null, [new File(pezzi, nome, { type: tipo })]).catch(sbaglio)
+}
+
 // salva il link d'ascolto aperto nei "Condivisi" della propria libreria (su Dropbox, come il resto)
 // "Condivisi": i link d'ascolto di altri produttori finiscono nella propria libreria (su Dropbox, come il resto).
 // auto (12/12, Matteo): basta aprire il link con In Place collegato; non i propri progetti, non quelli tolti a mano
@@ -3119,6 +3141,7 @@ window.addEventListener('beforeunload', e => {
   try { if (await Dbx.ritorno()) avviso('Dropbox collegato') } catch (e) { sbaglio(e) }
   await Off.init()
   await mostra()
+  allApp({ tipo: 'pronta' })  // l'app per iPhone può passare i file aperti con "Apri con In Place" 
   if (S.lib && !S.ospite) {
     passaAscolti()
     if (Archivio.senzaRete) avviso('Senza rete: suonano i brani scaricati')
@@ -3162,7 +3185,14 @@ async function commentiOspite() {
 // i commenti della versione che suona
 function commentiQui() {
   const c = S.coda[S.i], b = c && S.lib && S.lib.brani.find(x => x.versione_id === c.vid)
-  return S.ospite && S.ospite.commenti && b && b.vr ? S.ospite.commenti.filter(m => m.v === b.vr) : []
+  const via = nascosti()
+  return S.ospite && S.ospite.commenti && b && b.vr ? S.ospite.commenti.filter(m => m.v === b.vr && !via.has(norm(m.n))) : []
+}
+// chi ascolta può nascondere i commenti di qualcuno (su questo dispositivo) e segnalarli (15/12, regola 1.2 dell'App Store)
+const nascosti = () => { try { return new Set(JSON.parse(memo.get('inplace-nascosti') || '[]')) } catch { return new Set() } }
+function segnalaCommento(k) {
+  const corpo = `Segnalo questo commento su In Place.\n\nNome: ${k.n}\nCommento: ${k.t}\nRiferimento: ${(S.ospite && S.ospite.k || '').slice(0, 16)}-${k.id}\n\nMotivo:`
+  location.href = `mailto:${CONTATTO}?subject=${encodeURIComponent('Segnalazione commento')}&body=${encodeURIComponent(corpo)}`
 }
 const miei = { get: () => { try { return JSON.parse(memo.get('bounces-miei-commenti') || '{}') } catch { return {} } },
   set: o => memo.set('bounces-miei-commenti', JSON.stringify(o)) }
@@ -3183,7 +3213,8 @@ function finestraCommento() {
     return mm.length ? mm.map(k => `<div class="co-riga">
         ${k.s != null ? `<button class="tempo" data-co-salta="${k.s}">${tempo(k.s)}</button>` : '<span class="tempo senza-t">—</span>'}
         <p><b>${esc(k.n)}</b> ${esc(k.t)}</p>
-        ${mie[k.id] ? `<button class="ic" data-co-togli="${k.id}" title="Cancella il tuo commento">${IC.chiudi}</button>` : '<span></span>'}</div>`).join('')
+        ${mie[k.id] ? `<button class="ic" data-co-togli="${k.id}" title="Cancella il tuo commento">${IC.chiudi}</button>` : `<button class="ic" data-co-altro="${k.id}" title="Segnala o nascondi">${IC.altro}</button>`}
+        ${mie[k.id] ? '' : `<div class="co-azioni" data-co-per="${k.id}" hidden><button class="link-btn" data-co-segnala="${k.id}">Segnala</button> · <button class="link-btn" data-co-nascondi="${k.id}">Nascondi i commenti di ${esc(k.n)}</button></div>`}</div>`).join('')
       : '<p class="muted">Ancora nessun commento su questo brano.</p>'
   }
   m.innerHTML = `<div class="titoletto">Commento a ${tempo(secondi)}</div>
@@ -3203,6 +3234,17 @@ function finestraCommento() {
     if (t.closest('[data-co-chiudi]')) return chiudiMenu()
     const sa = t.closest('[data-co-salta]')
     if (sa) return salta(+sa.dataset.coSalta)
+    const al = t.closest('[data-co-altro]')
+    if (al) { const r = $(`[data-co-per="${al.dataset.coAltro}"]`, m); r.hidden = !r.hidden; return }
+    const se = t.closest('[data-co-segnala]'), na = t.closest('[data-co-nascondi]')
+    const kk = (se || na) && o.commenti.find(x => x.id === +(se || na).dataset[se ? 'coSegnala' : 'coNascondi'])
+    if (se && kk) return segnalaCommento(kk)
+    if (na && kk) {
+      memo.set('inplace-nascosti', JSON.stringify([...nascosti(), norm(kk.n)]))
+      avviso(`Non vedi più i commenti di ${kk.n}`)
+      $('.co-lista', m).innerHTML = lista(); schermoDisegnato = ''; disegnaSchermo(); disegnaPunti()
+      return
+    }
     const to = t.closest('[data-co-togli]')
     if (to) {
       const id = +to.dataset.coTogli, mie = miei.get()

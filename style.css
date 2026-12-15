@@ -1115,3 +1115,7 @@ body.tema-copertina-grande .testa .avatar { border-radius: 50%; font-size: 84px;
 .cover.tonda { border-radius: 50%; }
 /* "Ordina per" dei brani (15/12): a destra nella riga delle azioni di progetto e autore */
 .azioni .ordine-brani { margin: 0 0 0 auto; }
+/* segnala o nascondi un commento, per chi ascolta (15/12, regole App Store) */
+.co-azioni { grid-column: 2 / -1; font-size: 12px; color: var(--tenue); margin-top: -4px; }
+.co-azioni .link-btn { font-size: 12px; }
+.co-riga .ic svg { width: 16px; height: 16px; }
