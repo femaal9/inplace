@@ -749,6 +749,7 @@ function pagHome() {
   const vuoto = !rec.length && !dl.length ? `<div class="vuoto h-vuoto"><b>Ancora niente qui</b>Ascolta un brano per almeno 10 secondi: qui trovi gli ultimi ascoltati e quante volte hai sentito ogni brano.</div>` : ''
   return `<div class="pagina sopra home">
     <div class="sezione-t h-testa"><h2>Home</h2>${az}</div>
+    <button class="zona-auto h-carica" data-az="carica-auto">${IC.piuCerchio}<span><b>Carica bounce</b></span></button>  <!-- anche in Home: è la cosa che si fa di più (15/12 notte, Matteo) -->
     ${comHtml}
     ${linkHtml}
     ${rec.length ? `<div class="sezione-t"><h2>Ascoltati di recente</h2></div><div class="h-lista">${rec.map(b => rigaHome(b, 'recenti', quando(b.ascoltato))).join('')}</div>` : ''}
@@ -3074,6 +3075,57 @@ $('#pl-commenta').addEventListener('click', e => { e.stopPropagation(); finestra
 $('#pl-cuore').innerHTML = IC.cuore
 // toccando Home, Progetti o Condivisi la scheda del brano si chiude (15/12, Matteo: prima solo con la X)
 $$('#schede a').forEach(a => a.addEventListener('click', () => { if (S.pann) { S.pann = null; ridisegna() } }))
+
+// INDIETRO COL DITO (15/12 notte, Matteo): sul telefono, trascinando dal bordo sinistro verso destra la pagina segue il dito;
+// lasciata oltre un terzo dello schermo (o con un colpo veloce) si torna indietro come con la freccia, se no torna al suo posto.
+// Chiude anche il pannello del brano. Nella pagina, non nell'app iPhone: va anche da Safari e senza aggiornare l'app
+{
+  let el = null, x0 = 0, y0 = 0, t0 = 0, dx = 0, orizz = null
+  const BORDO = 24
+  const fine = x => { if (x) { x.style.transition = ''; x.style.transform = ''; x.style.boxShadow = '' } }
+  document.addEventListener('touchstart', e => {
+    el = null
+    if (!telefono() || e.touches.length !== 1 || S.schermo || $('.modale-fondo')) return
+    const t = e.touches[0]
+    if (t.clientX > BORDO || e.target.closest('#player, #schede, #barra, input, textarea, .menu')) return
+    if (!S.pann && $('#indietro').hidden) return  // nelle schede principali non c'è un indietro
+    el = S.pann ? $('#pannello') : $('#principale')
+    x0 = t.clientX; y0 = t.clientY; t0 = performance.now(); dx = 0; orizz = null
+  }, { passive: true })
+  document.addEventListener('touchmove', e => {
+    if (!el) return
+    const t = e.touches[0], mx = t.clientX - x0, my = t.clientY - y0
+    if (orizz === null) {
+      if (Math.abs(mx) < 8 && Math.abs(my) < 8) return
+      orizz = mx > 0 && Math.abs(mx) > Math.abs(my) * 1.2
+      if (!orizz) { el = null; return }
+    }
+    e.preventDefault()
+    dx = Math.max(0, mx)
+    el.style.transition = 'none'
+    el.style.transform = `translateX(${dx}px)`
+    el.style.boxShadow = '-12px 0 24px rgba(0, 0, 0, .35)'
+  }, { passive: false })
+  const lascia = () => {
+    if (!el || !orizz) { el = null; return }
+    const v = dx / Math.max(1, performance.now() - t0), via = dx > innerWidth / 3 || (v > 0.5 && dx > 40), x = el
+    el = null
+    x.style.transition = 'transform .2s ease-out'
+    if (!via) { x.style.transform = ''; setTimeout(() => fine(x), 220); return }
+    x.style.transform = `translateX(${innerWidth}px)`
+    setTimeout(() => {
+      if (S.pann) { S.pann = null; ridisegna(); return fine(x) }
+      // la pagina nuova arriva con hashchange: fino ad allora quella vecchia resta fuori dallo schermo
+      let fatto = false
+      const pronta = () => { if (fatto) return; fatto = true; requestAnimationFrame(() => fine(x)) }
+      window.addEventListener('hashchange', () => setTimeout(pronta, 0), { once: true })
+      setTimeout(pronta, 700)
+      $('#indietro').click()
+    }, 200)
+  }
+  document.addEventListener('touchend', lascia)
+  document.addEventListener('touchcancel', () => { const x = el; el = null; if (x) { x.style.transition = 'transform .2s ease-out'; x.style.transform = ''; setTimeout(() => fine(x), 220) } })
+}
 const schede = $$('#schede a span')
 schede[0].innerHTML = IC.casaTab
 schede[1].innerHTML = IC.libreria
