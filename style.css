@@ -1155,7 +1155,7 @@ body.tema-copertina-grande .testa .avatar { border-radius: 50%; font-size: 84px;
   border: 1px solid color-mix(in srgb, var(--testo) 20%, var(--riq)); background: transparent; }
 .chip-r:hover { color: var(--testo); border-color: var(--testo); }
 .chip-r.on { background: var(--testo); color: var(--riq); border-color: var(--testo); }
-.sc-file .sc-cr-strum { width: 130px; height: 28px; font-size: 13px; }
+.sc-file .sc-cr-strum { flex: 1 1 200px; width: auto; height: 32px; font-size: 13px; }
 .sc-cr-piu { justify-self: start; height: 30px; font-size: 13px; }
 .sc-cr-piu svg { width: 12px; height: 12px; }
 /* credits nel pannello, come Spotify: nome (cliccabile) e sotto i ruoli */
@@ -1164,3 +1164,8 @@ body.tema-copertina-grande .testa .avatar { border-radius: 50%; font-size: 84px;
 .carta.crediti .cr-riga a:hover { text-decoration: underline; }
 .carta.crediti .cr-riga small { color: var(--tenue); font-size: 13px; }
 .cr-vuoto { margin: 4px 0 0; font-size: 13px; }
+@media (max-width: 760px) { .sc-file .sc-cr-strum { font-size: 16px; height: 36px; } }  /* sotto i 16px iPhone ingrandisce la pagina */
+/* colore Adattivo (15/12): il bottone è un arcobaleno; la casetta della Home prende il colore scelto */
+.imp-colori button.adattivo { background: conic-gradient(from 200deg, #FFD23F, #FF6B9A, #B79CFF, #5EC8FF, #2EC4B6, #FFD23F); }
+#vai-home.on, #vai-home.on:hover { color: var(--acc); }
+#schede a.on span { color: var(--acc); }

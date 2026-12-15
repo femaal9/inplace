@@ -1414,6 +1414,7 @@ function disegnaPlayer() {
   if (!c) { document.title = 'In Place'; S.schermo = false; disegnaSchermo(); return }
   const b = S.perBrano.get(c.bid), p = S.perId.get(c.pid)
   $('#player').style.setProperty('--c', coloreDi(p))
+  Adattivo.aggiorna(p)
   const x = b ? S.info.get(b.id) : { nome: '', autori: [], interprete: '' }
   const cov = $('#pl-cover')
   cov.className = coverClasse(p)
@@ -1994,9 +1995,9 @@ const STATI_SCHEDA = ['demo', 'prod', 'rec', 'premix', 'mix', 'master']
 // Gli autori (compositore e/o paroliere) restano anche tra parentesi nel titolo, come sempre: così la sezione Autori,
 // i link degli autori e i titoli dei file non cambiano. I produttori restano anche nel campo produttore.
 const RUOLI = [['compositore', 'Compositore'], ['paroliere', 'Paroliere'], ['produttore', 'Produttore'],
-  ['musicista', 'Musicista'], ['mix', 'Mix'], ['master', 'Master']]
+  ['musicista', 'Musicista'], ['mix', 'Ingegnere di missaggio'], ['master', 'Ingegnere di mastering']]
 const NOMI_RUOLI = { compositore: 'Compositore', paroliere: 'Paroliere', produttore: 'Produttore', musicista: 'Musicista',
-  mix: 'Ingegnere del mix', master: 'Ingegnere del mastering' }
+  mix: 'Ingegnere di missaggio', master: 'Ingegnere di mastering' }
 const SCRIVE = r => r.includes('compositore') || r.includes('paroliere')
 const ruoliScritti = c => c.r.map(r => r === 'musicista' && c.s ? c.s : NOMI_RUOLI[r]).join(' • ')
 const listaNomi = s => String(s || '').split(/\s*,\s*|\s*&\s*/).map(x => x.trim()).filter(Boolean)
@@ -2036,7 +2037,7 @@ const rigaCredito = (c = { n: '', r: [], s: '' }) => `<div class="sc-cr">
     <div class="sc-cr-testa"><input class="sc-cr-nome" value="${esc(c.n)}" list="sc-persone" placeholder="Nome" spellcheck="false">
       <button type="button" class="ic sc-cr-via" data-cr-via title="Togli">${IC.chiudi}</button></div>
     <div class="sc-ruoli">${RUOLI.map(([k, t]) => `<button type="button" class="chip-r ${c.r.includes(k) ? 'on' : ''}" data-ruolo="${k}">${t}</button>`).join('')}
-      <input class="sc-cr-strum" value="${esc(c.s || '')}" placeholder="Strumento" spellcheck="false" ${c.r.includes('musicista') ? '' : 'hidden'}></div></div>`
+      <input class="sc-cr-strum" value="${esc(c.s || '')}" list="sc-strumenti" placeholder="Strumento: chitarra, basso..." spellcheck="false" ${c.r.includes('musicista') ? '' : 'hidden'}></div></div>`
 // i campi della scheda (caricamento e matita, 15/12): uguali nei due casi
 function campiScheda(d, i, legenda, segnapostoVer = 'V1') {
   return `<fieldset class="sc-file" data-i="${i}">
@@ -2056,6 +2057,9 @@ function elenchiScheda() {
   const elenco = (xs, id) => `<datalist id="${id}">${[...new Set(xs.filter(Boolean).map(x => x.trim()))].sort((a, b) => a.localeCompare(b, 'it')).map(x => `<option value="${esc(x)}">`).join('')}</datalist>`
   return elenco([...lib.progetti.map(x => x.artista || x.titolo), ...lib.brani.map(b => b.artista)], 'sc-artisti')
     + elenco([...S.perAutore.values()].map(a => a.nome), 'sc-persone')
+    // strumenti come su Spotify: si sceglie o si scrive (anche più d'uno: "Chitarra, Basso")
+    + elenco(['Chitarra', 'Chitarra acustica', 'Chitarra elettrica', 'Basso', 'Batteria', 'Percussioni', 'Pianoforte', 'Tastiere', 'Sintetizzatore',
+      'Programmazione', 'Archi', 'Violino', 'Violoncello', 'Fiati', 'Tromba', 'Sassofono', 'Cori', 'Voce', ...lib.brani.flatMap(b => (b.crediti || []).map(c => c.s))], 'sc-strumenti')
 }
 // valori scritti: il titolo riprende gli autori (compositori e parolieri) tra parentesi in fondo, come sempre
 function valoriScheda(fs) {
@@ -3041,9 +3045,70 @@ const ACCENTI = [['bianco', 'Bianco', '#F2F2F2'], ['giallo', 'Giallo', '#FFD23F'
   ['rosa', 'Rosa', '#FF6B9A'], ['rosso', 'Rosso', '#FF4D4D'], ['blu', 'Blu', '#6E8BFF'], ['turchese', 'Turchese', '#2EC4B6']]
 function applicaColore() {
   const t = temaAttivo(), scelto = Imp.get('colore', 'bianco')
-  const c = scelto === 'tema' && t && t.colori.accento ? t.colori.accento : (ACCENTI.find(x => x[0] === scelto) || ACCENTI[0])[2]
+  const c = scelto === 'adattivo' ? Adattivo.colore
+    : scelto === 'tema' && t && t.colori.accento ? t.colori.accento : (ACCENTI.find(x => x[0] === scelto) || ACCENTI[0])[2]
   document.documentElement.style.setProperty('--acc', c)
   document.documentElement.style.setProperty('--su-acc', luce(c) > .3 ? '#000' : '#fff')
+}
+
+// ADATTIVO (15/12, Matteo): di base bianco; quando parte un brano prende il colore della copertina del suo progetto
+// (Cil → giallo). Non la media (verrebbe un marrone): il colore vivo che c'è di più, schiarito quanto serve per leggersi sul nero
+const Adattivo = {
+  colore: '#F2F2F2', chiave: '', cache: new Map(),
+  aggiorna(p) {
+    if (Imp.get('colore', 'bianco') !== 'adattivo') return
+    const url = p && p.cover ? urlCover(p) : null, chiave = p ? (url ? `${p.cover}:${p.modificato}` : 'sfondo:' + p.sfondo) : ''
+    if (chiave === this.chiave) return
+    this.chiave = chiave
+    if (!p) return this.metti('#F2F2F2')
+    if (this.cache.has(chiave)) return this.metti(this.cache.get(chiave))
+    if (!url) return this.metti(this.salva(chiave, vivace(COLORI[p.sfondo] || COLORI[1])))
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.onload = () => { try { this.salva(chiave, coloreVivo(img)) } catch { this.salva(chiave, '#F2F2F2') } if (this.chiave === chiave) this.metti(this.cache.get(chiave)) }
+    img.onerror = () => { if (this.chiave === chiave) this.metti('#F2F2F2') }
+    img.src = url
+  },
+  salva(k, c) { this.cache.set(k, c); return c },
+  metti(c) { if (c === this.colore) return; this.colore = c; applicaColore(); disegnaOndaPannello() },
+}
+const hsl = (r, g, b) => {
+  r /= 255; g /= 255; b /= 255
+  const M = Math.max(r, g, b), m = Math.min(r, g, b), l = (M + m) / 2, d = M - m
+  if (!d) return [0, 0, l]
+  const s = d / (1 - Math.abs(2 * l - 1))
+  const h = M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4
+  return [h * 60, s, l]
+}
+const daHsl = (h, s, l) => {
+  const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l)
+  const f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))))
+  return '#' + [f(0), f(8), f(4)].map(x => x.toString(16).padStart(2, '0')).join('')
+}
+// un colore qualsiasi reso "da accento": saturo e chiaro abbastanza per stare sul nero col testo nero sopra
+function vivace(hex) {
+  const n = parseInt(hex.slice(1), 16), [h, s, l] = hsl(n >> 16, (n >> 8) & 255, n & 255)
+  if (s < 0.15) return '#F2F2F2'
+  return daHsl(h, Math.max(0.65, Math.min(s, 0.95)), Math.max(0.58, Math.min(l, 0.72)))
+}
+// il colore vivo più presente nella foto: 24 spicchi di tinta, pesati per saturazione; se la foto è in bianco e nero, bianco
+function coloreVivo(img) {
+  const cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true })
+  cv.width = cv.height = 40
+  g.drawImage(img, 0, 0, 40, 40)
+  const d = g.getImageData(0, 0, 40, 40).data, spicchi = Array.from({ length: 24 }, () => ({ p: 0, r: 0, g: 0, b: 0 }))
+  let tot = 0
+  for (let i = 0; i < d.length; i += 4) {
+    const [h, s, l] = hsl(d[i], d[i + 1], d[i + 2])
+    tot++
+    if (s < 0.3 || l < 0.18 || l > 0.9) continue
+    const w = s * (1 - Math.abs(l - 0.55)), x = spicchi[Math.floor(h / 15) % 24]
+    x.p += w; x.r += d[i] * w; x.g += d[i + 1] * w; x.b += d[i + 2] * w
+  }
+  const top = spicchi.reduce((a, b) => b.p > a.p ? b : a)
+  if (top.p < tot * 0.02) return '#F2F2F2'  // quasi niente di colorato
+  const hex = '#' + [top.r, top.g, top.b].map(v => Math.round(v / top.p).toString(16).padStart(2, '0')).join('')
+  return vivace(hex)
 }
 
 // temi (12/12, Matteo): In Place ha il suo aspetto, ma chi vuole carica un file .inplace-tema (JSON, formato in temi/LEGGIMI.md):
@@ -3214,8 +3279,8 @@ async function impostazioni() {
       <div class="imp"><b>Sul dispositivo</b><small>${nOff ? `${nOff === 1 ? '1 brano' : nOff + ' brani'} offline · ` : 'Niente offline · '}${(spazio / 1e6).toFixed(spazio > 1e9 ? 0 : 1)} MB usati</small>
         ${nOff ? '<button class="btn" data-togli-tutto>Togli tutti i download</button>' : ''}</div>
       <div class="imp"><b>Colore</b>
-        <div class="imp-colori">${(temaAttivo()?.colori.accento ? [['tema', 'Del tema', temaAttivo().colori.accento], ...ACCENTI] : ACCENTI).map(([k, t, c]) => `<button data-imp="colore" data-val="${k}" class="${k === Imp.get('colore', 'bianco') ? 'on' : ''}" style="--col:${c}" title="${t}" aria-label="${t}"></button>`).join('')}</div>
-        <small>Il colore di tasti, brano in ascolto e waveform. Vale per questo dispositivo.</small></div>
+        <div class="imp-colori">${(temaAttivo()?.colori.accento ? [['tema', 'Del tema', temaAttivo().colori.accento], ...ACCENTI] : ACCENTI).map(([k, t, c]) => `<button data-imp="colore" data-val="${k}" class="${k === Imp.get('colore', 'bianco') ? 'on' : ''}" style="--col:${c}" title="${t}" aria-label="${t}"></button>`).join('')}<button data-imp="colore" data-val="adattivo" class="adattivo ${Imp.get('colore', 'bianco') === 'adattivo' ? 'on' : ''}" title="Adattivo: prende il colore della copertina di quello che suoni" aria-label="Adattivo"></button></div>
+        <small>${Imp.get('colore', 'bianco') === 'adattivo' ? 'Adattivo: bianco, e quando suoni un brano prende il colore della copertina del suo progetto (l’ultimo cerchio).' : 'Il colore di tasti, brano in ascolto e waveform. L’ultimo cerchio è Adattivo: prende il colore della copertina di quello che suoni.'} Vale per questo dispositivo.</small></div>
       <div class="imp"><b>Tema</b>
         <div class="imp-scelta imp-temi">
           <button data-tema="" class="${temaAttivo() ? '' : 'on'}">Originale</button>
@@ -3235,7 +3300,7 @@ async function impostazioni() {
     if (b) {
       Imp.set(b.dataset.imp, b.dataset.val)
       if (b.dataset.imp === 'qualita-offline') Off.sincronizza()
-      if (b.dataset.imp === 'colore') { applicaColore(); disegnaOndaPannello() }
+      if (b.dataset.imp === 'colore') { Adattivo.chiave = ''; if (Imp.get('colore') === 'adattivo') { const c = S.coda[S.i]; Adattivo.aggiorna(c ? S.perId.get(c.pid) : null) } applicaColore(); disegnaOndaPannello() }
       return disegna()
     }
     if (e.target.closest('[data-tema]')) { usaTema(null); return disegna() }
