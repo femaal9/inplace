@@ -1022,7 +1022,9 @@ function pannello() {
     </div>
     <div class="carta crediti"><h3>Credits<span class="cr-tasti">${creditiDi(b, x).length ? `<button class="btn" data-az="modifica-brano">${IC.matita} Modifica</button>` : `<button class="btn" data-az="modifica-brano">${IC.piu} Aggiungi</button>`}<button class="btn" data-az="crediti-brano" title="Esporta i credits in PDF, per la distribuzione">PDF</button></span></h3>
       ${(() => { const art = b.artista || x.interprete || p.artista || '', cr = creditiDi(b, x)
-        return `${art ? `<div class="cr-riga"><b>${esc(art)}</b><small>Artista principale</small></div>` : ''}${cr.map(c => `<div class="cr-riga"><b>${esc(c.n)}</b><small>${esc(ruoliScritti(c))}</small></div>`).join('')}${cr.length ? '' : `<p class="muted cr-vuoto">Autori, produttore, musicisti, missaggio e mastering: tocca Aggiungi</p>`}` })()}
+        // come su Spotify: l'artista una riga sola, "Artista principale • Compositore • Paroliere"
+        const suo = art && cr.find(c => norm(c.n) === norm(art)), altri = cr.filter(c => c !== suo)
+        return `${art ? `<div class="cr-riga"><b>${esc(art)}</b><small>Artista principale${suo ? ' • ' + esc(ruoliScritti(suo)) : ''}</small></div>` : ''}${altri.map(c => `<div class="cr-riga"><b>${esc(c.n)}</b><small>${esc(ruoliScritti(c))}</small></div>`).join('')}${cr.length ? '' : `<p class="muted cr-vuoto">Autori, produttore, musicisti, missaggio e mastering: tocca Aggiungi</p>`}` })()}
     </div>
     <div class="carta"><h3>Testo</h3>
       <textarea class="campo" data-brano="nota" rows="8" placeholder="Il testo del brano">${esc(b.nota)}</textarea>
@@ -2053,11 +2055,16 @@ const SCRIVE = r => r.includes('compositore') || r.includes('paroliere')
 const ruoliScritti = c => c.r.map(r => r === 'musicista' && c.s ? c.s : NOMI_RUOLI[r]).join(' • ')
 const listaNomi = s => String(s || '').split(/\s*,\s*|\s*&\s*/).map(x => x.trim()).filter(Boolean)
 // i credits di un brano: quelli salvati, tenuti in linea col titolo (autori) e col campo produttore
+// L'artista (16/12, Matteo: "Trigno va aggiunto anche nei crediti per paroliere e altro, oltre che per interprete"): entra da solo
+// come compositore e paroliere, senza finire tra parentesi nel titolo; se lo si toglie dalla scheda resta salvato con r: [] e non torna
+const artistaBrano = (b, x) => b.artista || x.interprete || (S.perId && artistaDi(S.perId.get(b.progetto_id))) || ''
 function creditiDi(b, x = S.info.get(b.id) || scomponi(b.titolo)) {
-  const cr = (Array.isArray(b.crediti) ? b.crediti : []).filter(c => c && c.n && Array.isArray(c.r))
-    .map(c => ({ n: String(c.n), r: c.r.filter(r => NOMI_RUOLI[r]), s: c.s || '' }))
+  const salvati = (Array.isArray(b.crediti) ? b.crediti : []).filter(c => c && c.n && Array.isArray(c.r))
+  const cr = salvati.map(c => ({ n: String(c.n), r: c.r.filter(r => NOMI_RUOLI[r]), s: c.s || '' }))
+  const art = artistaBrano(b, x).trim(), kArt = norm(art)
   const nelTitolo = new Set(x.autori.map(norm))
-  for (const c of cr) if (SCRIVE(c.r) && !nelTitolo.has(norm(c.n))) c.r = c.r.filter(r => r !== 'compositore' && r !== 'paroliere')
+  for (const c of cr) if (SCRIVE(c.r) && !nelTitolo.has(norm(c.n)) && norm(c.n) !== kArt) c.r = c.r.filter(r => r !== 'compositore' && r !== 'paroliere')
+  if (kArt && !salvati.some(c => norm(c.n) === kArt)) cr.push({ n: art, r: ['compositore', 'paroliere'], s: '' })
   for (const a of x.autori) {
     const c = cr.find(y => norm(y.n) === norm(a))
     if (!c) cr.push({ n: a, r: ['compositore', 'paroliere'], s: '' })
@@ -2081,7 +2088,9 @@ function precompila(f, pid, cartella) {
   if (par && !ETICHETTA.test(par[1].trim()) && !/^(feat|ft|with|prod)\b/i.test(par[1].trim())) { autori = listaNomi(par[1]); titolo = titolo.slice(0, par.index).trim() }
   const artista = sicuro ? r.artista : p ? (p.artista || p.titolo) : cartella || ''
   // gli autori tra parentesi sono sicuri come autori; compositore o paroliere non si sa: si segnano tutti e due, si tolgono a mano
-  return { titolo, artista, crediti: autori.map(n => ({ n, r: ['compositore', 'paroliere'], s: '' })), versione: r.versione || '', stato: r.stato || '' }
+  const crediti = autori.filter(n => norm(n) !== norm(artista)).map(n => ({ n, r: ['compositore', 'paroliere'], s: '' }))
+  if (artista) crediti.unshift({ n: artista, r: ['compositore', 'paroliere'], s: '' })
+  return { titolo, artista, crediti, versione: r.versione || '', stato: r.stato || '' }
 }
 const versioneScritta = v => { const m = String(v || '').trim().match(/^v?\s*(\d{1,3})$/i); return m ? 'V' + +m[1] : String(v || '').trim().slice(0, 20) }
 const rigaCredito = (c = { n: '', r: [], s: '' }) => `<div class="sc-cr">
@@ -2125,7 +2134,10 @@ function valoriScheda(fs) {
     const c = { n, r: ruoli, ...(s ? { s } : {}) }
     visti.set(norm(n), c); crediti.push(c)
   }
-  const autori = crediti.filter(c => SCRIVE(c.r)).map(c => c.n).sort(perNome).join(', ')
+  // l'artista tra gli autori resta nei credits ma non tra parentesi; se non ha più righe si segna "tolto" (r: []), se no tornerebbe da solo
+  const kArt = norm(v('artista'))
+  if (kArt && !visti.has(kArt)) crediti.push({ n: v('artista'), r: [] })
+  const autori = crediti.filter(c => SCRIVE(c.r) && norm(c.n) !== kArt).map(c => c.n).sort(perNome).join(', ')
   return { titolo: v('titolo') + (autori ? ` (${autori})` : ''), artista: v('artista'),
     produttore: crediti.filter(c => c.r.includes('produttore')).map(c => c.n).join(', '), crediti,
     versione: v('versione') ? versioneScritta(v('versione')) : null, stato: v('stato') || null }
@@ -2144,6 +2156,18 @@ function apriScheda(titolo, intro, corpo, bottone) {
     const fine = v => { fondo.remove(); ok(v) }
     form.addEventListener('submit', e => { e.preventDefault(); fine($$('.sc-file', form)) })
     form.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.sc-cr input')) e.preventDefault() })
+    // l'artista segue nei credits quello che si scrive nel campo Artista (16/12)
+    for (const a of $$('input[name="artista"]', form)) {
+      a.dataset.prima = a.value.trim()
+      a.addEventListener('input', () => {
+        const fs = a.closest('.sc-file'), ora = a.value.trim(), prima = a.dataset.prima
+        a.dataset.prima = ora
+        const riga = prima && $$('.sc-cr', fs).find(r => norm($('.sc-cr-nome', r).value) === norm(prima))
+        if (riga) { if (ora) $('.sc-cr-nome', riga).value = ora; else riga.remove(); return }
+        if (ora && !$$('.sc-cr', fs).some(r => norm($('.sc-cr-nome', r).value) === norm(ora)))
+          $('.sc-cr-lista', fs).insertAdjacentHTML('afterbegin', rigaCredito({ n: ora, r: ['compositore', 'paroliere'], s: '' }))
+      })
+    }
     fondo.addEventListener('click', e => {
       const ch = e.target.closest('.chip-r')
       if (ch) {
@@ -3076,6 +3100,56 @@ $('#pl-commenta').addEventListener('click', e => { e.stopPropagation(); finestra
 $('#pl-cuore').innerHTML = IC.cuore
 // toccando Home, Progetti o Condivisi la scheda del brano si chiude (15/12, Matteo: prima solo con la X)
 $$('#schede a').forEach(a => a.addEventListener('click', () => { if (S.pann) { S.pann = null; ridisegna() } }))
+
+// MENU CHE SCENDE COL DITO (16/12, Matteo): sul telefono il foglio del ⋯ (e le finestre dal basso) si chiude anche
+// trascinandolo giù, come i fogli di iOS: segue il dito e, lasciato oltre un quarto della sua altezza o con un colpo veloce, esce.
+// Se il foglio è scorso in giù prima torna in cima, poi si trascina. Sul Mac (e PC) il menu a tendina si chiude scorrendo la pagina
+{
+  let m = null, y0 = 0, t0 = 0, dy = 0, giu = null
+  document.addEventListener('touchstart', e => {
+    m = null
+    if (!telefono() || e.touches.length !== 1) return
+    const f = e.target.closest('.menu.foglio, .menu.finestra')
+    if (!f || f.scrollTop > 0 || e.target.closest('input, textarea, select')) return
+    m = f; y0 = e.touches[0].clientY; t0 = performance.now(); dy = 0; giu = null
+  }, { passive: true })
+  document.addEventListener('touchmove', e => {
+    if (!m) return
+    const d = e.touches[0].clientY - y0
+    if (giu === null) {
+      if (Math.abs(d) < 6) return
+      giu = d > 0 && m.scrollTop <= 0
+      if (!giu) { m = null; return }
+      m.style.animation = 'none'; m.style.transition = 'none'
+    }
+    e.preventDefault()  // niente scorrimento del foglio né della pagina mentre scende
+    dy = Math.max(0, d)
+    m.style.transform = `translateY(${dy}px)`
+    const fondo = $('.foglio-fondo')
+    if (fondo) fondo.style.opacity = String(Math.max(0, 1 - dy / m.offsetHeight))
+  }, { passive: false })
+  const lascia = () => {
+    if (!m || !giu) { m = null; return }
+    const f = m, v = dy / Math.max(1, performance.now() - t0), fondo = $('.foglio-fondo')
+    m = null
+    if (dy > f.offsetHeight / 4 || (v > 0.5 && dy > 30)) {
+      f.style.transition = 'transform .18s ease-in'; f.style.transform = `translateY(${f.offsetHeight + 20}px)`
+      if (fondo) { fondo.style.transition = 'opacity .18s ease-in'; fondo.style.opacity = '0' }
+      setTimeout(() => { if (f.isConnected) chiudiMenu() }, 180)
+    } else {
+      f.style.transition = 'transform .2s ease-out'; f.style.transform = 'translateY(0)'
+      if (fondo) { fondo.style.transition = 'opacity .2s ease-out'; fondo.style.opacity = '' }
+    }
+  }
+  document.addEventListener('touchend', lascia)
+  document.addEventListener('touchcancel', lascia)
+  // computer: la rotella o il trackpad fuori dal menu lo chiude (dentro, se è lungo, il menu scorre)
+  document.addEventListener('wheel', e => {
+    if (telefono() || !$('.menu') || e.target.closest('.menu')) return
+    if ($('.menu.finestra')) return  // le finestre (link, commenti) si chiudono solo apposta
+    chiudiMenu()
+  }, { passive: true })
+}
 
 // INDIETRO COL DITO (15/12 notte, Matteo): sul telefono, trascinando dal bordo sinistro verso destra la pagina segue il dito;
 // lasciata oltre un terzo dello schermo (o con un colpo veloce) si torna indietro come con la freccia, se no torna al suo posto.
