@@ -3102,6 +3102,7 @@ $('#pl-cuore').innerHTML = IC.cuore
 // toccando Home, Progetti o Condivisi la scheda del brano si chiude (15/12, Matteo: prima solo con la X)
 $$('#schede a').forEach(a => a.addEventListener('click', () => { if (S.pann) { S.pann = null; ridisegna() } }))
 
+// (si sposta con 'translate': sul telefono il CSS dei fogli ha transform: none !important, che bloccava il transform)
 // MENU CHE SCENDE COL DITO (16/12, Matteo): sul telefono il foglio del ⋯ (e le finestre dal basso) si chiude anche
 // trascinandolo giù, come i fogli di iOS: segue il dito e, lasciato oltre un quarto della sua altezza o con un colpo veloce, esce.
 // Se il foglio è scorso in giù prima torna in cima, poi si trascina. Sul Mac (e PC) il menu a tendina si chiude scorrendo la pagina
@@ -3127,7 +3128,7 @@ $$('#schede a').forEach(a => a.addEventListener('click', () => { if (S.pann) { S
     }
     e.preventDefault()  // niente scorrimento del foglio né della pagina mentre scende
     dy = Math.max(0, d)
-    m.style.transform = `translateY(${dy}px)`
+    m.style.translate = `0 ${dy}px`
     const fondo = $('.foglio-fondo')
     if (fondo) fondo.style.opacity = String(Math.max(0, 1 - dy / m.offsetHeight))
   }, { passive: false })
@@ -3136,11 +3137,11 @@ $$('#schede a').forEach(a => a.addEventListener('click', () => { if (S.pann) { S
     const f = m, v = dy / Math.max(1, performance.now() - t0), fondo = $('.foglio-fondo')
     m = null
     if (dy > f.offsetHeight / 4 || (v > 0.5 && dy > 30)) {
-      f.style.transition = 'transform .18s ease-in'; f.style.transform = `translateY(${f.offsetHeight + 20}px)`
+      f.style.transition = 'translate .18s ease-in'; f.style.translate = `0 ${f.offsetHeight + 20}px`
       if (fondo) { fondo.style.transition = 'opacity .18s ease-in'; fondo.style.opacity = '0' }
       setTimeout(() => { if (f.isConnected) chiudiMenu() }, 180)
     } else {
-      f.style.transition = 'transform .2s ease-out'; f.style.transform = 'translateY(0)'
+      f.style.transition = 'translate .2s ease-out'; f.style.translate = '0 0'
       if (fondo) { fondo.style.transition = 'opacity .2s ease-out'; fondo.style.opacity = '' }
     }
   }
