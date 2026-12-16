@@ -1890,7 +1890,8 @@ function menu(x, y, voci, contesto = {}) {
     : `<button data-az="${v.az}" ${v.arg != null ? `data-arg="${esc(v.arg)}"` : ''} class="${v.pericolo ? 'pericolo' : ''} ${v.on ? 'on' : ''}">${esc(v.testo)}</button>`).join('')
   Object.assign(m.dataset, contesto)
   document.body.append(m)
-  if (m.classList.contains('foglio')) return
+  // foglio che ci sta tutto: niente scorrimento suo, così il dito lo trascina giù da subito (16/12)
+  if (m.classList.contains('foglio')) { if (m.scrollHeight <= m.clientHeight + 1) m.style.touchAction = 'none'; return }
   m.style.left = Math.max(8, Math.min(x, innerWidth - m.offsetWidth - 8)) + 'px'
   m.style.top = (y + m.offsetHeight > innerHeight - 8 ? Math.max(8, y - m.offsetHeight) : y) + 'px'
 }
@@ -3117,9 +3118,11 @@ $$('#schede a').forEach(a => a.addEventListener('click', () => { if (S.pann) { S
     if (!m) return
     const d = e.touches[0].clientY - y0
     if (giu === null) {
-      if (Math.abs(d) < 6) return
-      giu = d > 0 && m.scrollTop <= 0
-      if (!giu) { m = null; return }
+      // iOS decide al primo movimento chi lo prende: se non si blocca subito, scorre il foglio e il gesto non parte più (16/12)
+      if (d < 0 || m.scrollTop > 0) { m = null; return }
+      e.preventDefault()
+      if (d < 4) return
+      giu = true
       m.style.animation = 'none'; m.style.transition = 'none'
     }
     e.preventDefault()  // niente scorrimento del foglio né della pagina mentre scende
