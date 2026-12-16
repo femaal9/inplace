@@ -1248,3 +1248,6 @@ body.ospite .azioni .imp-ascolto { margin-left: 1px; }  /* l'icona a filo coi ti
   src: url(fonts/outfit-700-latin.woff2) format("woff2"); unicode-range: U+0000-00FF; }
 .logo, .logo-grande { font-family: "Outfit", var(--font-titoli); font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
 .logo-segno { height: .82em; width: auto; margin-right: .25em; vertical-align: baseline; }
+/* logo più grande nell'app (16/12, Matteo): telefono 21 px (era 17), computer 22 (era 19); la banda resta 44 px */
+.logo { font-size: 22px; }
+@media (max-width: 760px) { #barra .logo { font-size: 21px; } }
