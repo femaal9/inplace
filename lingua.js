@@ -89,7 +89,7 @@ const Lingua = (() => {
     'Cambia copertina (o trascinaci un\'immagine)': 'Change cover (or drop an image on it)', 'Scegli foto': 'Choose photo',
     'Togli dai fissati': 'Unpin', 'Fissa in alto nella libreria': 'Pin to the top of the library', 'Fissa nella libreria': 'Pin in the library',
     'Aggiungi brani': 'Add tracks', 'Note del progetto': 'Project notes',
-    'La tua libreria': 'Your library', 'Salva in InPlace': 'Save to InPlace', 'lo ritrovi qui, senza account': 'you’ll find it here, no account needed',
+    'La tua libreria': 'Your library', 'Salva in InPlace': 'Save to InPlace', 'lo ritrovi qui, senza account': 'you’ll find it here, no account needed', '· lo ritrovi qui, senza account': '· you’ll find it here, no account needed',
     'Nei tuoi ascolti': 'In your listening links', 'Nei tuoi Condivisi': 'In your Shared', 'Aggiungi ai tuoi ascolti': 'Add to your listening links',
     'Aggiungi ai Condivisi': 'Add to Shared', 'Autore · i tuoi brani': 'Writer · your tracks', 'Ascolto condiviso': 'Shared with you',
     'Scarica tutti i brani': 'Download all tracks', 'Privacy e segnalazioni': 'Privacy and reports',

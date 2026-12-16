@@ -986,7 +986,7 @@ h1.saluto + .filtri-riga { margin: 0 0 16px; }  /* home classica: in fila col sa
 /* progetto di un altro produttore aperto da chi ha InPlace (QA 12/12) */
 .ospite-stato { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 13px; color: var(--tenue); }
 .ospite-stato svg { width: 15px; height: 15px; }
-.ospite-stato .link-btn { display: inline-flex; align-items: center; gap: 5px; color: var(--testo); font-weight: 600; }
+.ospite-stato .link-btn { display: inline-flex; white-space: nowrap; align-items: center; gap: 5px; color: var(--testo); font-weight: 600; }
 @media (max-width: 760px) {
   /* stesse righe delle altre pagine, col margine in basso dell'iPhone: se no la barra Progetti · Condivisi si alzava (12/12) */
   body.ospite.ospite-collegato { grid-template-rows: calc(var(--testa, 56px) + env(safe-area-inset-top)) minmax(0, 1fr) var(--player) calc(56px + env(safe-area-inset-bottom)); grid-template-areas: "barra" "main" "player" "schede"; }
