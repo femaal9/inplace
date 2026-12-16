@@ -1993,6 +1993,9 @@ function analizza(prendiDati, vid) {
 }
 
 // --- caricamenti ---
+// "Carica bounce" dentro un progetto (16/12, Matteo: da dentro Anastasio la scheda non lo metteva): l'artista del progetto
+// vale come quello di una cartella trascinata, cioè solo se il nome del file non dice già un artista noto; lo smistamento resta automatico
+const artistaQui = () => { const r = rotta(); return r.vista === 'progetto' ? artistaDi(S.perId.get(+r.arg)) : '' }
 function rigaCaricamento(nome) {
   const el = document.createElement('div')
   el.className = 'caricamento'
@@ -2160,14 +2163,15 @@ function apriScheda(titolo, intro, corpo, bottone) {
     // l'artista segue nei credits quello che si scrive nel campo Artista (16/12)
     for (const a of $$('input[name="artista"]', form)) {
       a.dataset.prima = a.value.trim()
-      a.addEventListener('input', () => {
+      const segui = () => {
         const fs = a.closest('.sc-file'), ora = a.value.trim(), prima = a.dataset.prima
         a.dataset.prima = ora
         const riga = prima && $$('.sc-cr', fs).find(r => norm($('.sc-cr-nome', r).value) === norm(prima))
         if (riga) { if (ora) $('.sc-cr-nome', riga).value = ora; else riga.remove(); return }
         if (ora && !$$('.sc-cr', fs).some(r => norm($('.sc-cr-nome', r).value) === norm(ora)))
           $('.sc-cr-lista', fs).insertAdjacentHTML('afterbegin', rigaCredito({ n: ora, r: ['compositore', 'paroliere'], s: '' }))
-      })
+      }
+      a.addEventListener('input', segui); a.addEventListener('change', segui)  // change: scelta dai suggerimenti, se l'iPhone non manda input
     }
     fondo.addEventListener('click', e => {
       const ch = e.target.closest('.chip-r')
@@ -2881,7 +2885,7 @@ document.addEventListener('click', async e => {
         return menu(r.left, r.bottom + 6, [{ testo: 'Carica brani…', az: 'carica-auto' }, '-', { testo: 'Nuovo progetto', az: 'nuovo-progetto' }, { testo: 'Nuova cartella', az: 'nuova-cartella' }])
       }
       case 'nuova-cartella': return nuovaCartella()
-      case 'carica-auto': return scegliAudio(true, f => caricaBrani(null, f))
+      case 'carica-auto': return scegliAudio(true, f => caricaBrani(null, f, artistaQui()))
       case 'filtro': S.filtro = arg; return ridisegna()
       case 'aggiungi-condiviso': return aggiungiCondiviso()
       case 'togli-condiviso': return aggiungiCondiviso('togli')
@@ -3089,7 +3093,7 @@ $('#ic-libreria').innerHTML = IC.libreria
 $('#lib-piu').innerHTML = IC.piu
 $('#indietro').innerHTML = IC.indietro
 $('#ic-carica').innerHTML = IC.piuCerchio
-$('#zona-auto').addEventListener('click', () => scegliAudio(true, f => caricaBrani(null, f)))
+$('#zona-auto').addEventListener('click', () => scegliAudio(true, f => caricaBrani(null, f, artistaQui())))
 $('#pl-casuale').innerHTML = IC.casuale
 $('#pl-prec').innerHTML = IC.prec
 $('#pl-succ').innerHTML = IC.succ
