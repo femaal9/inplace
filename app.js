@@ -414,10 +414,10 @@ window.addEventListener('lingua', () => { if (S.lib) ridisegna() })
 function benvenuto(msg = '') {
   document.body.classList.add('fuori')
   $('#principale').innerHTML = `<div class="benvenuto">
-    <div class="logo-grande">IN PLACE</div>
+    <div class="logo-grande"><img class="logo-segno" src="icona.svg" alt="">InPlace</div>
     <h1>Tutti i tuoi bounce,<br>al loro posto.</h1>
     <p>Progetti, versioni, commenti al minuto e link d'ascolto per gli artisti. I file restano nel tuo Dropbox,
-      in una cartella tutta per In Place: l'app non vede nient'altro.</p>
+      in una cartella tutta per InPlace: l'app non vede nient'altro.</p>
     ${msg ? `<p class="muted">${esc(msg)}</p>` : ''}
     ${Lingua.scelta().replace('imp-scelta', 'imp-scelta lingua-benvenuto')}
     <button class="btn pieno grande" data-az="entra">Collega Dropbox</button>
@@ -456,7 +456,7 @@ function pagAscoltatore() {
       ${coverCondiviso(c)}
       <span class="pr-t"><b>${esc(c.titolo || 'Progetto')}</b><small>${esc([c.autore ? 'Autore' : c.artista, c.n ? nBrani(+c.n || 0) : ''].filter(Boolean).join(' · ') || 'Condiviso con te')}</small></span>
       <span class="pr-q">${c.aggiunto ? quando(c.aggiunto) : ''}</span><span></span></a>`).join('')}</div>`
-      : `<div class="vuoto"><b>Ancora niente</b>Incolla qui sopra un link d’ascolto che ti hanno mandato, oppure aprilo con In Place: lo ritrovi qui ogni volta, sempre aggiornato con le versioni nuove.</div>`}
+      : `<div class="vuoto"><b>Ancora niente</b>Incolla qui sopra un link d’ascolto che ti hanno mandato, oppure aprilo con InPlace: lo ritrovi qui ogni volta, sempre aggiornato con le versioni nuove.</div>`}
     </div>`  /* lingua, Dropbox ed Esci stanno nell'ingranaggio in alto (15/12 notte, Matteo) */
 }
 
@@ -517,7 +517,7 @@ function disegnaLibreria(dove = $('#lib-lista')) {
   } else if (S.filtro === 'condivisi') {
     html = (S.lib.condivisi || []).map(c => `<a class="voce ${vista === 'ascolta' && arg === c.k ? 'attiva' : ''}" href="#/ascolta/${esc(c.k)}">
       ${coverCondiviso(c)}<span class="vt"><b>${esc(c.titolo || 'Progetto')}</b><small>${c.autore ? 'Autore' : 'Condiviso'}${c.artista ? ' · ' + esc(c.artista) : ''}${c.n ? ' · ' + nBrani(+c.n || 0) : ''}</small></span></a>`).join('')
-      || '<p class="muted" style="padding:8px">Qui finiscono i progetti che altri produttori ti condividono: apri il loro link d’ascolto con In Place.</p>'
+      || '<p class="muted" style="padding:8px">Qui finiscono i progetti che altri produttori ti condividono: apri il loro link d’ascolto con InPlace.</p>'
     html += '<a class="voce" href="#/condivisi"><div class="cover cartella">' + IC.piu + '</div><span class="vt"><b>Aggiungi con un link</b><small>Incolla un link d’ascolto</small></span></a>'
   } else if (S.filtro === 'cartelle') {
     html = S.lib.cartelle.map(f => `<a class="voce ${vista === 'cartella' && +arg === f.id ? 'attiva' : ''}" href="#/cartella/${f.id}">
@@ -802,7 +802,7 @@ function pagCondivisi() {
       ${coverCondiviso(c)}
       <span class="pr-t"><b>${esc(c.titolo || 'Progetto')}</b><small>${esc([c.autore ? 'Autore' : c.artista, c.n ? nBrani(+c.n || 0) : ''].filter(Boolean).join(' · ') || 'Condiviso con te')}</small></span>
       <span class="pr-q">${c.aggiunto ? quando(c.aggiunto) : ''}</span><span></span></a>`).join('')}</div>`
-      : `<div class="vuoto"><b>Ancora niente</b>Qui finiscono i progetti che altri produttori ti condividono: apri il loro link d’ascolto con In Place e si aggiungono da soli, oppure incollalo qui sopra.</div>`}</div>`
+      : `<div class="vuoto"><b>Ancora niente</b>Qui finiscono i progetti che altri produttori ti condividono: apri il loro link d’ascolto con InPlace e si aggiungono da soli, oppure incollalo qui sopra.</div>`}</div>`
 }
 
 function pagCerca() {
@@ -889,12 +889,12 @@ function pagAscolta() {
   const p = S.lib.progetti[0], brani = braniDi(p.id), col = coloreDi(p)
   // ingranaggio (lingua) solo per chi apre il link senza account: chi è collegato o in ascolto ha già le sue impostazioni (15/12 notte)
   const gearOspite = !Dbx.collegato() && !Ascolto.attivo()
-  // un produttore con In Place collegato può tenerlo nei suoi "Condivisi" (12/12)
+  // un produttore con InPlace collegato può tenerlo nei suoi "Condivisi" (12/12)
   // chi è in "solo ascolto" (autori, artisti) li tiene sul dispositivo; chi apre un link e basta può iniziare a farlo da qui
   const asc = Ascolto.attivo(), mio = Dbx.collegato() || asc
   const gia = asc ? Ascolto.lista().some(c => c.k === S.ospite.chiave) : mio && Archivio.lib && (Archivio.lib.condivisi || []).some(c => c.k === S.ospite.chiave)
   const barraMio = mio ? `<div class="ospite-mio"><a href="#/" class="btn">${IC.indietro} ${asc ? 'I tuoi ascolti' : 'La tua libreria'}</a></div>` : ''
-  const statoMio = !mio ? `<div class="ospite-stato"><button class="link-btn" data-az="salva-ascolto">${IC.piu} Salva in In Place</button><span>· lo ritrovi qui, senza account</span></div>` : gia
+  const statoMio = !mio ? `<div class="ospite-stato"><button class="link-btn" data-az="salva-ascolto">${IC.piu} Salva in InPlace</button><span>· lo ritrovi qui, senza account</span></div>` : gia
     ? `<div class="ospite-stato">${IC.condivisi}<span>${asc ? 'Nei tuoi ascolti' : 'Nei tuoi Condivisi'}</span> · <button class="link-btn" data-az="togli-condiviso">Togli</button></div>`
     : `<div class="ospite-stato"><button class="link-btn" data-az="aggiungi-condiviso">${IC.piu} ${asc ? 'Aggiungi ai tuoi ascolti' : 'Aggiungi ai Condivisi'}</button></div>`
   return barraMio + `<section class="testa" style="--c:${col}">${coverHtml(p, p.autore ? 'tonda' : '')}
@@ -904,7 +904,7 @@ function pagAscolta() {
     <div class="dopo-testa" style="--c:${col}">
       ${gearOspite || p.scaricabile || brani.length > 1 ? `<div class="azioni">${gearOspite ? `<button class="ic imp-ascolto" data-az="impostazioni-ascolto" title="Impostazioni">${IC.ingranaggio}</button>` : ''}${p.scaricabile ? `<button class="ic" data-az="scarica-tutti" title="Scarica tutti i brani">${IC.scarica}</button>` : ''}${brani.length > 1 ? tastoOrdine(p.ordine_brani, 'ordine-ospite', ORDINI_OSPITE(brani)) : ''}</div>` : ''}  <!-- via il play grande (12/12, Matteo): si tocca il brano -->
       ${tracklist(brani)}
-      <p class="nota-ospite">Brani inediti condivisi con In Place. ${p.scaricabile ? 'Puoi scaricarli per te' : 'Sono qui per l’ascolto'}: non girare il link e non diffonderli senza il permesso dell’autore. Chi te li ha mandati vede quante volte vengono ascoltati, in forma anonima. <a href="privacy.html" target="_blank" rel="noopener">Privacy e segnalazioni</a></p>
+      <p class="nota-ospite">Brani inediti condivisi con InPlace. ${p.scaricabile ? 'Puoi scaricarli per te' : 'Sono qui per l’ascolto'}: non girare il link e non diffonderli senza il permesso dell’autore. Chi te li ha mandati vede quante volte vengono ascoltati, in forma anonima. <a href="privacy.html" target="_blank" rel="noopener">Privacy e segnalazioni</a></p>
     </div>`
 }
 
@@ -1461,7 +1461,7 @@ function disegnaPlayer() {
   $('#pl-loop').classList.toggle('on', S.loop)
   $('#pl-casuale').classList.toggle('on', S.casuale)
   $('#pl-pannello').classList.toggle('on', !!S.pann && !!c && S.pann.bid === c.bid)
-  if (!c) { document.title = 'In Place'; S.schermo = false; disegnaSchermo(); return }
+  if (!c) { document.title = 'InPlace'; S.schermo = false; disegnaSchermo(); return }
   const b = S.perBrano.get(c.bid), p = S.perId.get(c.pid)
   $('#player').style.setProperty('--c', coloreDi(p))
   adattivoQui()
@@ -1477,7 +1477,7 @@ function disegnaPlayer() {
   const cu = $('#pl-cuore')
   cu.classList.toggle('on', !!(b && b.preferito))
   cu.innerHTML = b && b.preferito ? IC.cuorePieno : IC.cuore
-  document.title = `${A.paused ? '' : '▶ '}${x.nome} · In Place`
+  document.title = `${A.paused ? '' : '▶ '}${x.nome} · InPlace`
   disegnaPunti()
   disegnaSchermo()
   tempi()
@@ -1627,7 +1627,7 @@ function disegnaOndaPannello() {
   const dur = (qui && A.duration) || o.durata || 0
   disegnaBarra($('#onda-pn'), dur, qui && dur ? A.currentTime / dur : 0, o.commenti, o.picchi)
 }
-// barra del pannello: la waveform del brano se c'è (11/12, In Place: la barra sottile col pallino era di Spotify),
+// barra del pannello: la waveform del brano se c'è (11/12, InPlace: la barra sottile col pallino era di Spotify),
 // se no la barra sottile. Già ascoltato nel colore scelto, pallini dei commenti sopra
 function disegnaBarra(cv, dur, fatto, commenti = [], picchi = null) {
   if (!cv || !cv.clientWidth) return
@@ -1727,7 +1727,7 @@ function sessione(c, x, sub, p, uc) {
   chiaveSessione = chiave
   try {
     // solo il titolo del brano com'è nel progetto, senza la versione tra parentesi (15/12 notte, Matteo)
-    MS.metadata = new MediaMetadata({ title: x.nome, artist: sub, album: p ? p.titolo : 'In Place',
+    MS.metadata = new MediaMetadata({ title: x.nome, artist: sub, album: p ? p.titolo : 'InPlace',
       artwork: [uc ? { src: uc, sizes: '512x512' } : { src: new URL('icona-512.png', location.href).href, sizes: '512x512', type: 'image/png' }] })
   } catch {}
   statoSessione()
@@ -1845,7 +1845,7 @@ $('#player').addEventListener('click', e => {
 // barra in alto sul telefono: freccia Indietro fuori dalle schede principali, ricerca solo nella scheda Cerca
 function barraTelefono() {
   const { vista } = rotta()
-  // progetto condiviso aperto da chi ha In Place: la freccia torna ai Condivisi (QA 12/12)
+  // progetto condiviso aperto da chi ha InPlace: la freccia torna ai Condivisi (QA 12/12)
   const radice = ['', 'libreria', 'preferiti', 'condivisi'].includes(vista)  /* cerca: freccia per uscire (QA 12/12) */ || (S.ospite && !(vista === 'ascolta' && (Dbx.collegato() || Ascolto.attivo())))
   $('#indietro').hidden = radice
   document.body.classList.toggle('su-cerca', vista === 'cerca')
@@ -2258,7 +2258,7 @@ function pdfCrediti(brani, titolo) {
   ogg.forEach((o, i) => { pos.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n` })
   const xref = out.length
   out += `xref\n0 ${ogg.length + 1}\n0000000000 65535 f \n${pos.map(p => String(p).padStart(10, '0') + ' 00000 n \n').join('')}`
-  out += `trailer\n<< /Size ${ogg.length + 1} /Root 1 0 R /Info << /Title (${winAnsi('Credits - ' + titolo).replace(/[\\()]/g, '\\$&')}) /Producer (In Place) >> >>\nstartxref\n${xref}\n%%EOF\n`
+  out += `trailer\n<< /Size ${ogg.length + 1} /Root 1 0 R /Info << /Title (${winAnsi('Credits - ' + titolo).replace(/[\\()]/g, '\\$&')}) /Producer (InPlace) >> >>\nstartxref\n${xref}\n%%EOF\n`
   return Uint8Array.from(out, c => c.charCodeAt(0))
 }
 function scaricaCrediti(brani, titolo) {
@@ -2494,7 +2494,7 @@ async function importaInediti() {
   const gia = new Set(Archivio.lib.progetti.map(p => p.origine).filter(Boolean))
   const nuovi = lib.progetti.filter(p => !gia.has('inediti:' + p.id))
   if (!nuovi.length) return avviso('Da Inediti è già tutto qui')
-  if (!confirm(`Porto su In Place ${nuovi.length} progetti da Inediti? L'audio che c'è va nel tuo Dropbox.`)) return
+  if (!confirm(`Porto su InPlace ${nuovi.length} progetti da Inediti? L'audio che c'è va nel tuo Dropbox.`)) return
   const ridotti = p => p && p.length ? Array.from({ length: Math.min(400, p.length) }, (_, i) => {
     const k = p.length / Math.min(400, p.length)
     return Math.round(Math.max(...p.slice(Math.floor(i * k), Math.max(Math.floor(i * k) + 1, Math.floor((i + 1) * k)))) * 100) / 100
@@ -3015,7 +3015,7 @@ document.addEventListener('submit', e => {
   if (!e.target.matches('.link-condiviso')) return
   e.preventDefault()
   const k = chiaveDaLink(e.target.link.value)
-  if (!k) return avviso('Questo non sembra un link d’ascolto di In Place', true)
+  if (!k) return avviso('Questo non sembra un link d’ascolto di InPlace', true)
   e.target.link.blur()
   location.hash = '#/ascolta/' + k
 })
@@ -3290,7 +3290,7 @@ function coloreVivo(img) {
   return vivace(hex)
 }
 
-// temi (12/12, Matteo): In Place ha il suo aspetto, ma chi vuole carica un file .inplace-tema (JSON, formato in temi/LEGGIMI.md):
+// temi (12/12, Matteo): InPlace ha il suo aspetto, ma chi vuole carica un file .inplace-tema (JSON, formato in temi/LEGGIMI.md):
 // colori (anche chiari), font (anche incorporati nel file), forme, disposizione e, per chi vuole, CSS libero.
 // Resta su questo dispositivo. Il CSS libero non può caricare niente da fuori: lo blocca la CSP della pagina
 const TEMA_COLORI = { sfondo: '--nero', superficie: '--riq', carta: '--carta', hover: '--hover', hover2: '--hover2', campo: '--campo', testo: '--testo', tenue: '--tenue', spento: '--spento', linee: '--linea' }
@@ -3305,7 +3305,7 @@ function luce(h) {
 const contrasto = (a, b) => { const [x, y] = [luce(a), luce(b)].sort((m, n) => n - m); return (x + .05) / (y + .05) }
 // tutto quello che arriva dal file si controlla: colori #rgb/#rrggbb, nomi di font semplici, scelte note, font solo come data:font
 function leggiTema(t) {
-  if (!t || typeof t !== 'object' || t['inplace-tema'] !== 1) throw new Error('Non è un file tema di In Place')
+  if (!t || typeof t !== 'object' || t['inplace-tema'] !== 1) throw new Error('Non è un file tema di InPlace')
   const colore = v => typeof v === 'string' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v) ? v : null
   const nomeFont = v => typeof v === 'string' && /^[\p{L}\p{N} -]{1,40}$/u.test(v.trim()) ? v.trim() : null
   const ok = { nome: String(t.nome || 'Tema').slice(0, 40), colori: {}, font: {}, disp: {}, incorporati: [] }
@@ -3422,7 +3422,7 @@ function scegliFileTema() {
       try {
         if (f.size > 3e6) throw new Error('File troppo grande per un tema (massimo 3 MB)')
         let j
-        try { j = JSON.parse(await f.text()) } catch { throw new Error('Il file non si legge: non è un tema di In Place') }
+        try { j = JSON.parse(await f.text()) } catch { throw new Error('Il file non si legge: non è un tema di InPlace') }
         usaTema(j)
         avviso('Tema “' + temaAttivo().nome + '” attivo')
         ok(true)
@@ -3491,7 +3491,7 @@ async function impostazioni() {
           ${temaAttivo() ? `<button class="on" data-tema-mio><i style="--col:${temaAttivo().colori.accento || 'var(--acc)'}"></i>${esc(temaAttivo().nome)}</button>` : ''}
           <button data-carica-tema>Carica tema…</button>
         </div>
-        <small>Un file .inplace-tema cambia colori, font e disposizione dell'app. Vale per questo dispositivo; Originale torna all'aspetto di In Place.</small></div>
+        <small>Un file .inplace-tema cambia colori, font e disposizione dell'app. Vale per questo dispositivo; Originale torna all'aspetto di InPlace.</small></div>
       <div class="imp"><b>Dropbox</b><small>Collegato${memo.get('bounces-nome') ? ' come ' + esc(memo.get('bounces-nome')) : ''}. I file restano nel tuo Dropbox, in Applicazioni/Bounces Studio.</small>
         <button class="btn" data-esci>Scollega Dropbox</button></div>
       <div class="imp"><b>Supporto, privacy e licenze</b><small><a href="supporto.html" target="_blank" rel="noopener">Supporto</a> · <a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="LICENSES/README.txt" target="_blank" rel="noopener">Licenze open source</a> (lamejs, LGPL-3.0)</small></div>
@@ -3544,7 +3544,7 @@ window.addEventListener('online', riprovaRete)
 setInterval(riprovaRete, 30000)
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw', e))
 
-// app per iPhone (15/12): "Apri con In Place" su un file audio. Arriva a pezzi in base64 (InPlaceApp.swift, passaFile)
+// app per iPhone (15/12): "Apri con InPlace" su un file audio. Arriva a pezzi in base64 (InPlaceApp.swift, passaFile)
 // e finisce come "Carica bounce": progetto e brano letti dal nome. Serve Dropbox collegato
 const fileInArrivo = new Map()
 window.__inplaceFile = (nome, b64, fine) => {
@@ -3553,7 +3553,7 @@ window.__inplaceFile = (nome, b64, fine) => {
   fileInArrivo.set(nome, pezzi)
   if (!fine) return
   fileInArrivo.delete(nome)
-  if (!Dbx.collegato()) return avviso('Collega Dropbox per caricare i bounce in In Place', true)
+  if (!Dbx.collegato()) return avviso('Collega Dropbox per caricare i bounce in InPlace', true)
   const est = (nome.match(/\.(\w+)$/) || [])[1] || ''
   const tipo = { wav: 'audio/wav', mp3: 'audio/mpeg', m4a: 'audio/mp4', aif: 'audio/aiff', aiff: 'audio/aiff', flac: 'audio/flac' }[est.toLowerCase()] || 'audio/*'
   caricaBrani(null, [new File(pezzi, nome, { type: tipo })]).catch(sbaglio)
@@ -3561,7 +3561,7 @@ window.__inplaceFile = (nome, b64, fine) => {
 
 // salva il link d'ascolto aperto nei "Condivisi" della propria libreria (su Dropbox, come il resto)
 // "Condivisi": i link d'ascolto di altri produttori finiscono nella propria libreria (su Dropbox, come il resto).
-// auto (12/12, Matteo): basta aprire il link con In Place collegato; non i propri progetti, non quelli tolti a mano
+// auto (12/12, Matteo): basta aprire il link con InPlace collegato; non i propri progetti, non quelli tolti a mano
 async function aggiungiCondiviso(modo = 'aggiungi') {
   const o = S.ospite
   if (!o || !(Dbx.collegato() || Ascolto.attivo()) || !CHIAVE_OK.test(o.chiave)) return
@@ -3637,7 +3637,7 @@ window.addEventListener('beforeunload', e => {
 
 // link d'ascolto nuovi: ?a=DATI (vedi attivaCondivisione); dentro l'app si usa sempre #/ascolta/DATI
 { const a = new URLSearchParams(location.search).get('a'); if (a) history.replaceState(null, '', location.origin + location.pathname + '#/ascolta/' + a) }
-// In Place si apre sulla Home (15/12, Matteo), anche da un preferito; i link d'ascolto no. Se invece l'app iPhone la riapre
+// InPlace si apre sulla Home (15/12, Matteo), anche da un preferito; i link d'ascolto no. Se invece l'app iPhone la riapre
 // dopo che iOS l'ha chiusa da solo (memoria, giorni in sottofondo) arriva con ?riprendi: resta sulla pagina dov'eri.
 // Solo chiudendola tu (via dalle app aperte) si riparte dalla Home (15/12 sera)
 {
@@ -3652,7 +3652,7 @@ window.addEventListener('beforeunload', e => {
   // le foto dei condivisi dal telefono, senza aspettare la rete per quelle nuove (al massimo 300 ms)
   await Promise.race([FotoCondivise.prepara(Ascolto.lista().map(c => soloDropbox(c.cover))), new Promise(r => setTimeout(r, 300))])
   await mostra()
-  allApp({ tipo: 'pronta' })  // l'app per iPhone può passare i file aperti con "Apri con In Place" 
+  allApp({ tipo: 'pronta' })  // l'app per iPhone può passare i file aperti con "Apri con InPlace" 
   if (S.lib && !S.ospite) {
     passaAscolti()
     if (Archivio.senzaRete) avviso('Senza rete: suonano i brani scaricati')
@@ -3680,7 +3680,7 @@ async function commentiArtisti() {
 async function commentiOspite() {
   const o = S.ospite
   if (!o || !o.scheda || !Ospiti.attivo()) return
-  // un produttore con In Place collegato commenta col suo nome, senza doverlo scrivere (12/12)
+  // un produttore con InPlace collegato commenta col suo nome, senza doverlo scrivere (12/12)
   if (Dbx.collegato() && !memo.get('bounces-nome-ospite') && memo.get('bounces-nome')) memo.set('bounces-nome-ospite', memo.get('bounces-nome'))
   try {
     o.k = o.k || await Ospiti.chiave(o.scheda)
@@ -3702,7 +3702,7 @@ function commentiQui() {
 // chi ascolta può nascondere i commenti di qualcuno (su questo dispositivo) e segnalarli (15/12, regola 1.2 dell'App Store)
 const nascosti = () => { try { return new Set(JSON.parse(memo.get('inplace-nascosti') || '[]')) } catch { return new Set() } }
 function segnalaCommento(k) {
-  const corpo = `Segnalo questo commento su In Place.\n\nNome: ${k.n}\nCommento: ${k.t}\nRiferimento: ${(S.ospite && S.ospite.k || '').slice(0, 16)}-${k.id}\n\nMotivo:`
+  const corpo = `Segnalo questo commento su InPlace.\n\nNome: ${k.n}\nCommento: ${k.t}\nRiferimento: ${(S.ospite && S.ospite.k || '').slice(0, 16)}-${k.id}\n\nMotivo:`
   location.href = `mailto:${CONTATTO}?subject=${encodeURIComponent('Segnalazione commento')}&body=${encodeURIComponent(corpo)}`
 }
 // filtro dei commenti (15/12, regola 1.2 dell'App Store): insulti, odio, minacce. Non le parolacce da studio ("cazzo che bella").
@@ -3721,7 +3721,7 @@ const miei = { get: () => { try { return JSON.parse(memo.get('bounces-miei-comme
 function finestraCommento() {
   const o = S.ospite, c = S.coda[S.i], b = c && S.lib.brani.find(x => x.versione_id === c.vid)
   if (!o || !o.commenti || !b) return
-  if (!b.vr) return avviso('Su questo brano i commenti non sono ancora attivi: chiedi a chi ti ha mandato il link di riaprire In Place', true)
+  if (!b.vr) return avviso('Su questo brano i commenti non sono ancora attivi: chiedi a chi ti ha mandato il link di riaprire InPlace', true)
   const secondi = Math.round(A.currentTime * 10) / 10, nome = memo.get('bounces-nome-ospite') || ''
   const regoleOk = memo.get('inplace-regole') === '1'  // regole accettate una volta su questo dispositivo
   const x = S.info.get(b.id)
@@ -3740,7 +3740,7 @@ function finestraCommento() {
   }
   m.innerHTML = `<div class="titoletto">Commento a ${tempo(secondi)}</div>
     <p>${esc(x ? x.nome : b.titolo)}${b.etichetta ? ' · ' + esc(b.etichetta) : ''}. Chi ti ha mandato il link lo vede nel brano, a questo punto preciso.</p>
-    <p class="muted co-privacy">Nome e commento si salvano sul server di In Place (Cloudflare, UE) finché il link è attivo, al massimo 12 mesi. Puoi cancellarli da qui o scrivendo a ${esc(CONTATTO)}. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>
+    <p class="muted co-privacy">Nome e commento si salvano sul server di InPlace (Cloudflare, UE) finché il link è attivo, al massimo 12 mesi. Puoi cancellarli da qui o scrivendo a ${esc(CONTATTO)}. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>
     <form class="co-form">
       <input name="nome" placeholder="Nome o soprannome" maxlength="40" autocomplete="name" value="${esc(nome)}" ${nome ? 'hidden' : ''}>
       <input name="testo" placeholder="Scrivi un commento" maxlength="1000" autocomplete="off">

@@ -833,7 +833,7 @@ body.ospite.con-commenti #player.vuoto-pl #pl-commenta { display: none; }
 .menu.finestra .co-regole input { flex: none; width: 18px; height: 18px; margin: 0; padding: 0; accent-color: var(--acc); }
 .co-regole a { color: inherit; text-decoration: underline; }
 
-/* In Place (11/12): titoli in Space Grotesk come l'icona, al posto del grassetto stretto di sistema */
+/* InPlace (11/12): titoli in Space Grotesk come l'icona, al posto del grassetto stretto di sistema */
 .logo, .logo-grande, .saluto, .titolo-grande, .lib-titolo, .benvenuto h1, .modale h3, .sc-titolo, .pl-titolo, .testa .tipo {
   font-family: var(--font-titoli); }
 .titolo-grande { font-weight: var(--peso-titoli); letter-spacing: -0.03em; }
@@ -888,7 +888,7 @@ body:not(.ospite) .testa .tipo { display: none; }
   body:not(.tema-riquadri) #player { border-top: 1px solid var(--linea); padding: 0 16px; }
 }
 
-/* link d'ascolto aperto da un produttore con In Place: torna alla libreria o lo tiene nei Condivisi con me (12/12) */
+/* link d'ascolto aperto da un produttore con InPlace: torna alla libreria o lo tiene nei Condivisi con me (12/12) */
 .ospite-mio { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 14px 24px 0; }
 .ospite-mio .btn { display: inline-flex; align-items: center; gap: 6px; }
 .ospite-mio .btn svg { width: 14px; height: 14px; }
@@ -983,7 +983,7 @@ body.tema-compatta #lato .voce { padding-top: 4px; padding-bottom: 4px; }
 .filtri-riga .chips { flex: 1; min-width: 0; }
 .filtri-riga .sez-az { display: flex; align-items: center; gap: 2px; flex: none; }
 h1.saluto + .filtri-riga { margin: 0 0 16px; }  /* home classica: in fila col saluto (13/12) */
-/* progetto di un altro produttore aperto da chi ha In Place (QA 12/12) */
+/* progetto di un altro produttore aperto da chi ha InPlace (QA 12/12) */
 .ospite-stato { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 13px; color: var(--tenue); }
 .ospite-stato svg { width: 15px; height: 15px; }
 .ospite-stato .link-btn { display: inline-flex; align-items: center; gap: 5px; color: var(--testo); font-weight: 600; }
@@ -1234,10 +1234,17 @@ body.ospite .azioni { padding-top: 4px; padding-bottom: 8px; }
 .imp-tasti { display: flex; gap: 8px; margin-top: 10px; }
 body.ospite .azioni .imp-ascolto { margin-left: 1px; }  /* l'icona a filo coi titoli dei brani (16 px) */
 /* telefono, più schermo (15/12 notte, Matteo: "si mangia un po' di schermo... era solo da alzare tutto un po'"):
-   la banda nera con IN PLACE resta, ma più bassa (44 px invece di 56). La ricerca tiene i suoi 56 per il campo */
+   la banda nera con INPLACE resta, ma più bassa (44 px invece di 56). La ricerca tiene i suoi 56 per il campo */
 @media (max-width: 760px) {
   body { --testa: 44px; }
   body.su-cerca { --testa: 56px; }
 }
 /* Carica bounce anche in cima alla Home sul telefono (15/12 notte); al computer c'è già nella colonna a sinistra */
 @media (min-width: 761px) { .h-carica { display: none; } }
+
+/* logo InPlace (16/12, icona definitiva di Riccardo): segno a colori + "InPlace" in Outfit Bold, come InPlace_ext.svg.
+   Proporzioni del file: segno alto 0.82em col fondo sulla linea di base, spazio 0.25em prima della scritta */
+@font-face { font-family: "Outfit"; font-style: normal; font-weight: 700; font-display: swap;
+  src: url(fonts/outfit-700-latin.woff2) format("woff2"); unicode-range: U+0000-00FF; }
+.logo, .logo-grande { font-family: "Outfit", var(--font-titoli); font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
+.logo-segno { height: .82em; width: auto; margin-right: .25em; vertical-align: baseline; }

@@ -1,4 +1,4 @@
-# Temi di In Place
+# Temi di InPlace
 
 Un tema è un file di testo che finisce con `.inplace-tema` e contiene JSON.
 
@@ -7,7 +7,7 @@ Un tema è un file di testo che finisce con `.inplace-tema` e contiene JSON.
 - **Tornare all'aspetto normale:** Impostazioni → Tema → Originale. Se non trovi più le Impostazioni, apri `https://femaal9.github.io/inplace/#/originale`.
 - **Parti fisse (13/12):** un tema cambia colori, font e forme, ma non i comandi. Restano sempre al loro posto la barra in alto con la ricerca, la riga con filtri, lente e ingranaggio, le schede in basso (Progetti · Condivisi), i menu a comparsa e le finestre come le Impostazioni. Le regole del CSS libero che nominano questi elementi vengono ignorate, e così quelle che cambiano lo scheletro della pagina su `html`, `body` e `*`. I colori del tema valgono anche lì.
 
-Tutti i campi sono facoltativi, tranne `"inplace-tema": 1`. Quelli che mancano restano come in In Place.
+Tutti i campi sono facoltativi, tranne `"inplace-tema": 1`. Quelli che mancano restano come in InPlace.
 
 ```json
 {
@@ -89,7 +89,7 @@ Il file del tema può pesare al massimo 3 MB.
 | `player` | `basso` o `alto`. Vale solo da computer. |
 | `progetti` | `lista` o `griglia`. |
 | `densita` | `comoda` o `compatta`. |
-| `home` | `progetti` (la home di In Place: la lista dei progetti) o `classica` (saluto, scorciatoie e card). |
+| `home` | `progetti` (la home di InPlace: la lista dei progetti) o `classica` (saluto, scorciatoie e card). |
 | `superficie` | `unica` (una superficie divisa da linee sottili) o `riquadri` (pannelli arrotondati sullo sfondo). |
 | `tasti` | `squadrati` o `tondi`. |
 | `copertina` | `piccola` o `grande`: la copertina in cima a progetto e autore. |
@@ -97,10 +97,10 @@ Il file del tema può pesare al massimo 3 MB.
 
 ## CSS libero
 
-`css` è un foglio di stile che si applica sopra a quello di In Place, quindi si può cambiare tutto. Può essere lungo al massimo 100.000 caratteri.
+`css` è un foglio di stile che si applica sopra a quello di InPlace, quindi si può cambiare tutto. Può essere lungo al massimo 100.000 caratteri.
 
 - **Niente da fuori:** non può caricare file da altri siti, cioè né immagini né font esterni. Li blocca l'app. I font vanno incorporati.
-- **Aggiornamenti:** con gli aggiornamenti di In Place i nomi delle classi possono cambiare, e un tema col CSS libero può rompersi. Le scelte di `disposizione` invece restano valide.
+- **Aggiornamenti:** con gli aggiornamenti di InPlace i nomi delle classi possono cambiare, e un tema col CSS libero può rompersi. Le scelte di `disposizione` invece restano valide.
 
 ## Regole
 

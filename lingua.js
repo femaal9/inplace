@@ -1,4 +1,4 @@
-// LINGUA (15/12, Matteo): In Place in inglese (di base) o in italiano, si sceglie alla prima apertura e nelle Impostazioni.
+// LINGUA (15/12, Matteo): InPlace in inglese (di base) o in italiano, si sceglie alla prima apertura e nelle Impostazioni.
 // Il codice dell'app resta scritto in italiano: in inglese questo file traduce i testi che arrivano sullo schermo
 // (testi, title, placeholder, aria-label, finestre di conferma) con il dizionario qui sotto, scritto a mano frase per frase.
 // In italiano non fa niente. Testi composti ("5 brani · 18 min") si traducono a pezzi; i commenti e i testi scritti
@@ -41,8 +41,8 @@ const Lingua = (() => {
     // benvenuto e solo ascolto
     'Tutti i tuoi bounce, al loro posto.': 'All your bounces, in place.',
     'Tutti i tuoi bounce,': 'All your bounces,', 'al loro posto.': 'in place.',
-    'Progetti, versioni, commenti al minuto e link d\'ascolto per gli artisti. I file restano nel tuo Dropbox, in una cartella tutta per In Place: l\'app non vede nient\'altro.':
-      'Projects, versions, time-stamped comments and listening links for artists. Your files stay in your Dropbox, in a folder just for In Place: the app can’t see anything else.',
+    'Progetti, versioni, commenti al minuto e link d\'ascolto per gli artisti. I file restano nel tuo Dropbox, in una cartella tutta per InPlace: l\'app non vede nient\'altro.':
+      'Projects, versions, time-stamped comments and listening links for artists. Your files stay in your Dropbox, in a folder just for InPlace: the app can’t see anything else.',
     'Collega Dropbox': 'Connect Dropbox', 'Entra solo per ascoltare': 'Just listen',
     'Scrivi per altri artisti o ti mandano dei provini? Tieni qui i link d’ascolto che ricevi: niente Dropbox, niente account.':
       'Do you write for other artists, or do people send you demos? Keep the listening links you receive here: no Dropbox, no account.',
@@ -50,16 +50,16 @@ const Lingua = (() => {
     'Questo link d’ascolto non è più attivo: chiedi un link nuovo a chi te l’ha mandato.': 'This listening link is no longer active: ask whoever sent it for a new one.',
     'I tuoi ascolti': 'Your listening links', 'Incolla un link d’ascolto': 'Paste a listening link', 'Link d’ascolto': 'Listening link', 'Link d\'ascolto': 'Listening link',
     'Ancora niente': 'Nothing here yet', 'Ancora niente qui': 'Nothing here yet',
-    'Incolla qui sopra un link d’ascolto che ti hanno mandato, oppure aprilo con In Place: lo ritrovi qui ogni volta, sempre aggiornato con le versioni nuove.':
-      'Paste a listening link you received above, or open it with In Place: you’ll find it here every time, always updated with the new versions.',
+    'Incolla qui sopra un link d’ascolto che ti hanno mandato, oppure aprilo con InPlace: lo ritrovi qui ogni volta, sempre aggiornato con le versioni nuove.':
+      'Paste a listening link you received above, or open it with InPlace: you’ll find it here every time, always updated with the new versions.',
     'I link restano su questo dispositivo.': 'Links are saved on this device only.',
     'Produci? Collega Dropbox': 'Producer? Connect Dropbox',
     // libreria
     'Progetto': 'Project', 'Autore': 'Writer', 'Condiviso con te': 'Shared with you', 'Condiviso': 'Shared', 'Scaricabile': 'Downloadable', 'Cartella': 'Folder',
-    'Qui finiscono i progetti che altri produttori ti condividono: apri il loro link d’ascolto con In Place.':
-      'Projects other producers share with you end up here: open their listening link with In Place.',
-    'Qui finiscono i progetti che altri produttori ti condividono: apri il loro link d’ascolto con In Place e si aggiungono da soli, oppure incollalo qui sopra.':
-      'Projects other producers share with you end up here: open their listening link with In Place and they’re added automatically, or paste it above.',
+    'Qui finiscono i progetti che altri produttori ti condividono: apri il loro link d’ascolto con InPlace.':
+      'Projects other producers share with you end up here: open their listening link with InPlace.',
+    'Qui finiscono i progetti che altri produttori ti condividono: apri il loro link d’ascolto con InPlace e si aggiungono da soli, oppure incollalo qui sopra.':
+      'Projects other producers share with you end up here: open their listening link with InPlace and they’re added automatically, or paste it above.',
     'Aggiungi con un link': 'Add with a link', 'Nessuna cartella. Creane una col +.': 'No folders. Create one with +.',
     'Senza titolo': 'Untitled', 'Fissato': 'Pinned', 'Fissati': 'Pinned',
     'Titolo': 'Title', 'Versione': 'Version', 'Tonalità': 'Key', 'Aggiunto': 'Added', 'Stato': 'Status', 'Artista': 'Artist',
@@ -89,7 +89,7 @@ const Lingua = (() => {
     'Cambia copertina (o trascinaci un\'immagine)': 'Change cover (or drop an image on it)', 'Scegli foto': 'Choose photo',
     'Togli dai fissati': 'Unpin', 'Fissa in alto nella libreria': 'Pin to the top of the library', 'Fissa nella libreria': 'Pin in the library',
     'Aggiungi brani': 'Add tracks', 'Note del progetto': 'Project notes',
-    'La tua libreria': 'Your library', 'Salva in In Place': 'Save to In Place', 'lo ritrovi qui, senza account': 'you’ll find it here, no account needed',
+    'La tua libreria': 'Your library', 'Salva in InPlace': 'Save to InPlace', 'lo ritrovi qui, senza account': 'you’ll find it here, no account needed',
     'Nei tuoi ascolti': 'In your listening links', 'Nei tuoi Condivisi': 'In your Shared', 'Aggiungi ai tuoi ascolti': 'Add to your listening links',
     'Aggiungi ai Condivisi': 'Add to Shared', 'Autore · i tuoi brani': 'Writer · your tracks', 'Ascolto condiviso': 'Shared with you',
     'Scarica tutti i brani': 'Download all tracks', 'Privacy e segnalazioni': 'Privacy and reports',
@@ -160,8 +160,8 @@ const Lingua = (() => {
     'Il colore di tasti, brano in ascolto e waveform. L’ultimo cerchio è Adattivo: prende il colore della copertina del progetto che apri o di quello che suoni. Vale per questo dispositivo.':
       'The color of buttons, the playing track and waveforms. The last circle is Adaptive: it takes the color of the cover of the project you open or of what you’re playing. Applies to this device.',
     'Tema': 'Theme', 'Carica tema…': 'Load theme…',
-    'Un file .inplace-tema cambia colori, font e disposizione dell\'app. Vale per questo dispositivo; Originale torna all\'aspetto di In Place.':
-      'An .inplace-tema file changes the app’s colors, fonts and layout. Applies to this device; Original goes back to the In Place look.',
+    'Un file .inplace-tema cambia colori, font e disposizione dell\'app. Vale per questo dispositivo; Originale torna all\'aspetto di InPlace.':
+      'An .inplace-tema file changes the app’s colors, fonts and layout. Applies to this device; Original goes back to the InPlace look.',
     'Dropbox': 'Dropbox', 'Supporto, privacy e licenze': 'Support, privacy and licenses', 'Supporto': 'Support', 'Privacy': 'Privacy',
     'Licenze open source': 'Open source licenses',
     // commenti di chi ascolta
@@ -186,16 +186,16 @@ const Lingua = (() => {
     'Scarico sul dispositivo: lo senti anche senza rete': 'Downloading to this device: you can listen offline too', 'Tolto da offline': 'Removed from offline',
     'Trascina i progetti dalla maniglia a destra': 'Drag projects by the handle on the right', 'Nessun brano nel progetto': 'No tracks in this project',
     'Spostato': 'Moved', 'Tolto dalla cartella': 'Removed from folder', 'Analizzo...': 'Analyzing...', 'Non sono riuscito a stimarli': 'Couldn’t estimate them',
-    'Analisi non riuscita': 'Analysis failed', 'Questo non sembra un link d’ascolto di In Place': 'This doesn’t look like an In Place listening link',
-    'Non è un file tema di In Place': 'Not an In Place theme file', 'Testo e superficie del tema hanno poco contrasto: non si leggerebbe': 'The theme’s text and background have too little contrast: it wouldn’t be readable',
+    'Analisi non riuscita': 'Analysis failed', 'Questo non sembra un link d’ascolto di InPlace': 'This doesn’t look like an InPlace listening link',
+    'Non è un file tema di InPlace': 'Not an InPlace theme file', 'Testo e superficie del tema hanno poco contrasto: non si leggerebbe': 'The theme’s text and background have too little contrast: it wouldn’t be readable',
     'Il CSS del tema è troppo lungo': 'The theme’s CSS is too long', 'File troppo grande per un tema (massimo 3 MB)': 'File too large for a theme (3 MB max)',
-    'Il file non si legge: non è un tema di In Place': 'Can’t read the file: it’s not an In Place theme', 'Download tolti': 'Downloads removed',
-    'Di nuovo online': 'Back online', 'Collega Dropbox per caricare i bounce in In Place': 'Connect Dropbox to upload bounces to In Place',
+    'Il file non si legge: non è un tema di InPlace': 'Can’t read the file: it’s not an InPlace theme', 'Download tolti': 'Downloads removed',
+    'Di nuovo online': 'Back online', 'Collega Dropbox per caricare i bounce in InPlace': 'Connect Dropbox to upload bounces to InPlace',
     'Tolto dai tuoi ascolti': 'Removed from your listening links', 'Tolto da Condivisi': 'Removed from Shared', 'Salvato nei tuoi ascolti': 'Saved to your listening links',
     'Aggiunto ai tuoi Condivisi': 'Added to your Shared', '1 link d’ascolto spostato nei Condivisi': '1 listening link moved to Shared',
     'Aggiornato: ci sono novità in questo progetto': 'Updated: there’s something new in this project', 'Dropbox collegato': 'Dropbox connected',
     'Senza rete: suonano i brani scaricati': 'Offline: downloaded tracks will play', 'Nuovo commento': 'New comment',
-    'Su questo brano i commenti non sono ancora attivi: chiedi a chi ti ha mandato il link di riaprire In Place': 'Comments aren’t active on this track yet: ask whoever sent you the link to reopen In Place',
+    'Su questo brano i commenti non sono ancora attivi: chiedi a chi ti ha mandato il link di riaprire InPlace': 'Comments aren’t active on this track yet: ask whoever sent you the link to reopen InPlace',
     'Non sono riuscito a cancellarlo': 'Couldn’t delete it', 'Commento inviato': 'Comment sent', 'Troppi commenti di fila: riprova tra un po’': 'Too many comments in a row: try again in a bit',
     'Commento non inviato: controlla la connessione': 'Comment not sent: check your connection',
     'Accetto le regole dei commenti: niente insulti, odio, minacce o contenuti offensivi. Chi non le rispetta viene bloccato.': 'I accept the comment rules: no insults, hate, threats or offensive content. Anyone who breaks them gets blocked.',
@@ -261,11 +261,11 @@ const Lingua = (() => {
     [/^Collegato come (.+)\. I file restano nel tuo Dropbox, in Applicazioni\/Bounces Studio\.$/, (_, x) => `Connected as ${x}. Your files stay in your Dropbox, in Apps/Bounces Studio.`],
     [/^Collegato\. I file restano nel tuo Dropbox, in Applicazioni\/Bounces Studio\.$/, () => 'Connected. Your files stay in your Dropbox, in Apps/Bounces Studio.'],
     [/^(.*)\. Chi ti ha mandato il link lo vede nel brano, a questo punto preciso\.$/s, (_, x) => `${x}. Whoever sent you the link will see it on the track, at this exact point.`],
-    [/^Nome e commento si salvano sul server di In Place \(Cloudflare, UE\) finché il link è attivo, al massimo 12 mesi\. Puoi cancellarli da qui o scrivendo a (\S+)\.$/,
-      (_, x) => `Your name and comment are stored on the In Place server (Cloudflare, EU) while the link is active, for up to 12 months. You can delete them here or by writing to ${x}.`],
-    [/^Brani inediti condivisi con In Place\. (Puoi scaricarli per te|Sono qui per l’ascolto): non girare il link e non diffonderli senza il permesso dell’autore\. Chi te li ha mandati vede quante volte vengono ascoltati, in forma anonima\.$/,
-      (_, x) => `Unreleased tracks shared with In Place. ${x === 'Puoi scaricarli per te' ? 'You can download them for yourself' : 'They’re here for listening only'}: don’t forward the link or share them without the writer’s permission. Whoever sent them can see how many times they’re played, anonymously.`],
-    [/^Porto su In Place (\d+) progetti da Inediti\? L'audio che c'è va nel tuo Dropbox\.$/, (_, n) => `Bring ${n} projects from Inediti into In Place? Their audio goes to your Dropbox.`],
+    [/^Nome e commento si salvano sul server di InPlace \(Cloudflare, UE\) finché il link è attivo, al massimo 12 mesi\. Puoi cancellarli da qui o scrivendo a (\S+)\.$/,
+      (_, x) => `Your name and comment are stored on the InPlace server (Cloudflare, EU) while the link is active, for up to 12 months. You can delete them here or by writing to ${x}.`],
+    [/^Brani inediti condivisi con InPlace\. (Puoi scaricarli per te|Sono qui per l’ascolto): non girare il link e non diffonderli senza il permesso dell’autore\. Chi te li ha mandati vede quante volte vengono ascoltati, in forma anonima\.$/,
+      (_, x) => `Unreleased tracks shared with InPlace. ${x === 'Puoi scaricarli per te' ? 'You can download them for yourself' : 'They’re here for listening only'}: don’t forward the link or share them without the writer’s permission. Whoever sent them can see how many times they’re played, anonymously.`],
+    [/^Porto su InPlace (\d+) progetti da Inediti\? L'audio che c'è va nel tuo Dropbox\.$/, (_, n) => `Bring ${n} projects from Inediti into InPlace? Their audio goes to your Dropbox.`],
     [/^Eliminare “(.+)” con tutti i brani\? Non si può annullare\.$/s, (_, x) => `Delete “${x}” and all its tracks? This can’t be undone.`],
     [/^Eliminare “(.+)” con tutte le versioni\? Non si può annullare\.$/s, (_, x) => `Delete “${x}” and all its versions? This can’t be undone.`],
     [/^Eliminare la versione (.+?) e i suoi commenti\? Non si può annullare\.$/, (_, x) => `Delete version ${x} and its comments? This can’t be undone.`],
