@@ -1021,7 +1021,7 @@ function pannello() {
       </form>
     </div>
     <div class="carta crediti"><h3>Credits<span class="cr-tasti">${creditiDi(b, x).length ? `<button class="btn" data-az="modifica-brano">${IC.matita} Modifica</button>` : `<button class="btn" data-az="modifica-brano">${IC.piu} Aggiungi</button>`}<button class="btn" data-az="crediti-brano" title="Esporta i credits in PDF, per la distribuzione">PDF</button></span></h3>
-      ${(() => { const art = b.artista || x.interprete || p.artista || '', cr = creditiDi(b, x)
+      ${(() => { const art = artistaBrano(b, x), cr = creditiDi(b, x)
         // come su Spotify: l'artista una riga sola, "Artista principale • Compositore • Paroliere"
         const suo = art && cr.find(c => norm(c.n) === norm(art)), altri = cr.filter(c => c !== suo)
         return `${art ? `<div class="cr-riga"><b>${esc(art)}</b><small>Artista principale${suo ? ' • ' + esc(ruoliScritti(suo)) : ''}</small></div>` : ''}${altri.map(c => `<div class="cr-riga"><b>${esc(c.n)}</b><small>${esc(ruoliScritti(c))}</small></div>`).join('')}${cr.length ? '' : `<p class="muted cr-vuoto">Autori, produttore, musicisti, missaggio e mastering: tocca Aggiungi</p>`}` })()}
