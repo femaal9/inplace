@@ -48,6 +48,7 @@ const Lingua = (() => {
       'Do you write for other artists, or do people send you demos? Keep the listening links you receive here: no Dropbox, no account.',
     'Questo link d’ascolto non è valido o è incompleto.': 'This listening link isn’t valid or is incomplete.',
     'Questo link d’ascolto non è più attivo: chiedi un link nuovo a chi te l’ha mandato.': 'This listening link is no longer active: ask whoever sent it for a new one.',
+    'Sei offline: per aprire questo link d’ascolto serve la connessione.': 'You’re offline: you need a connection to open this listening link.',
     'I tuoi ascolti': 'Your listening links', 'Incolla un link d’ascolto': 'Paste a listening link', 'Link d’ascolto': 'Listening link', 'Link d\'ascolto': 'Listening link',
     'Ancora niente': 'Nothing here yet', 'Ancora niente qui': 'Nothing here yet',
     'Incolla qui sopra un link d’ascolto che ti hanno mandato, oppure aprilo con InPlace: lo ritrovi qui ogni volta, sempre aggiornato con le versioni nuove.':

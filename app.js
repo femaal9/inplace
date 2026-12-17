@@ -389,7 +389,10 @@ async function mostra() {
       if (d.m) {
         if (!soloDropbox(d.m)) { S.ospite = null; return benvenuto('Questo link d’ascolto non è valido o è incompleto.') }
         try { scheda = await leggiScheda(d.m) }
-        catch { S.ospite = null; return benvenuto('Questo link d’ascolto non è più attivo: chiedi un link nuovo a chi te l’ha mandato.') }
+        catch (e) {  // senza rete diceva "non più attivo" (QA 18/12): fetch fallito = sei offline, non link spento
+          S.ospite = null
+          return benvenuto(!navigator.onLine || e instanceof TypeError ? 'Sei offline: per aprire questo link d’ascolto serve la connessione.' : 'Questo link d’ascolto non è più attivo: chiedi un link nuovo a chi te l’ha mandato.')
+        }
       }
       S.ospite = { chiave: arg, scheda: d.m || null, lib: libOspite(scheda, d.m || arg), k: null, commenti: null }
       S.lib = null; S.coda = []; S.i = -1; S.pann = null
