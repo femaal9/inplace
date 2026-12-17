@@ -999,7 +999,8 @@ h1.saluto + .filtri-riga { margin: 0 0 16px; }  /* home classica: in fila col sa
   body.ospite.ospite-collegato:has(#player.vuoto-pl) { grid-template-rows: calc(var(--testa, 56px) + env(safe-area-inset-top)) minmax(0, 1fr) 0 calc(56px + env(safe-area-inset-bottom)); }
   body.ospite.ospite-collegato #schede { display: grid !important; }
   body.ospite.ospite-collegato #player { margin-bottom: 0; }
-  body.ospite-collegato .ospite-mio { display: none; }
+  /* sul telefono basta la freccia in alto, anche per chi è in solo ascolto (17/12, Matteo: due tasti per tornare indietro) */
+  body.ospite .ospite-mio { display: none; }
   /* righe: BPM e tonalità stanno nel pannello, qui solo artista e autori come nei progetti propri */
   body.ospite .tr .bk { display: none !important; }
   /* mini-player: il fumetto dei commenti accanto al play, non sopra */
