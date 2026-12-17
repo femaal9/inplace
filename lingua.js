@@ -151,6 +151,7 @@ const Lingua = (() => {
     'Brano che c\'è già': 'Track that already exists', 'Nuova versione': 'New version', 'Brano a parte': 'Separate track',
     'Caricando un file con lo stesso titolo di un brano: lo aggiunge alle sue versioni, o fa un altro brano nella lista, distinto dal numero di V. Trascinarlo sopra un brano fa sempre una nuova versione.':
       'When you upload a file with the same title as a track: add it to that track’s versions, or make a separate track in the list, told apart by its V number. Dropping it on a track always makes a new version.',
+    'Calcolo lo spazio…': 'Checking space…', 'Spazio non disponibile': 'Space not available',
     'Sul dispositivo': 'On this device', 'Niente offline': 'Nothing offline', 'Togli tutti i download': 'Remove all downloads',
     'Colore': 'Color', 'Del tema': 'Theme’s', 'Bianco': 'White', 'Giallo': 'Yellow', 'Lilla': 'Lilac', 'Azzurro': 'Light blue', 'Rosa': 'Pink',
     'Rosso': 'Red', 'Blu': 'Blue', 'Turchese': 'Turquoise', 'Adattivo': 'Adaptive',
@@ -234,6 +235,8 @@ const Lingua = (() => {
     [/^(\d+) bran[oi] in (\d+) progett[io]$/, (_, a, b) => `${pl(a, 'track', 'tracks')} in ${pl(b, 'project', 'projects')}`],
     [/^(\d+) bran[oi] offline$/, (_, n) => `${pl(n, 'track', 'tracks')} offline`],
     [/^([\d.]+) MB usati$/, (_, n) => `${n} MB used`],
+    [/^([\d.,]+ [MGT]B) usati su ([\d.,]+ [MGT]B) · ([\d.,]+ [MGT]B) liberi$/, (_, a, b, c) => `${a} used of ${b} · ${c} free`],
+    [/^InPlace occupa ([\d.,]+ [MGT]B)$/, (_, a) => `InPlace uses ${a}`],
     [/^oggi$/, () => 'today'], [/^ieri$/, () => 'yesterday'],
     [/^(\d+) giorni fa$/, (_, n) => `${n} days ago`],
     [/^(\d+) sett\. fa$/, (_, n) => +n === 1 ? '1 week ago' : `${n} weeks ago`],

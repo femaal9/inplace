@@ -806,6 +806,12 @@ body.senza-rete .logo::after { content: "OFFLINE"; margin-left: 10px; font-size:
 .imp small { color: var(--tenue); font-size: 13px; }
 .imp small.muted { color: var(--spento); font-size: 12px; }
 .imp .btn { justify-self: start; }
+/* spazio su Dropbox (17/12): barra del totale usato, in colore la parte di InPlace */
+.spazio-dbx { position: relative; height: 6px; border-radius: 3px; background: var(--hover2); overflow: hidden; margin-top: 2px; }
+.spazio-dbx i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--tenue); border-radius: 3px; }
+.spazio-dbx i.sp-mio { background: var(--acc); }
+.imp small.sp-legenda { display: flex; align-items: center; gap: 6px; }
+.sp-legenda i { width: 8px; height: 8px; border-radius: 50%; background: var(--acc); flex: none; }
 .imp-scelta { display: flex; gap: 8px; flex-wrap: wrap; }
 .imp-scelta button { height: 32px; padding: 0 14px; border-radius: 16px; background: var(--campo); font-size: 13px; font-weight: 600; }
 .imp-scelta button.on { background: var(--testo); color: var(--riq); }

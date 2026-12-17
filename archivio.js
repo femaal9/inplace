@@ -190,6 +190,7 @@ const Dbx = {
   },
 
   account() { return this.rpc('users/get_current_account') },
+  spazio() { return this.rpc('users/get_space_usage') },
 }
 
 // --- nomi delle cartelle: leggibili, come li vedi su Dropbox ---

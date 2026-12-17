@@ -3547,6 +3547,33 @@ function impostazioniAscolto() {
     if (e.target.closest('[data-ok]') || e.target === fondo) fondo.remove()
   })
 }
+// spazio su Dropbox (17/12, Matteo: "quanto spazio ho disponibile e quanto ho usato"): totale dell'account + quanto occupa InPlace
+const dimTesto = n => {
+  const u = n >= 2 ** 40 ? [2 ** 40, 'TB'] : n >= 2 ** 30 ? [2 ** 30, 'GB'] : [2 ** 20, 'MB']  // come le conta Dropbox (Basic = 2 GB)
+  const v = n / u[0]
+  return v.toLocaleString(Lingua.locale, { maximumFractionDigits: v < 10 ? 1 : 0 }) + ' ' + u[1]
+}
+let spazioDbx = null  // { usato, totale } oppure 'errore'
+async function leggiSpazioDbx() {
+  try {
+    const r = await Dbx.spazio(), a = r.allocation || {}
+    // account personale: allocated; team: il limite dell'utente se c'è, altrimenti lo spazio del team
+    const totale = a['.tag'] === 'team' ? (a.user_within_team_space_allocated || a.allocated) : a.allocated
+    const usato = a['.tag'] === 'team' && !a.user_within_team_space_allocated ? a.used : r.used
+    spazioDbx = totale ? { usato, totale } : 'errore'
+  } catch (e) { console.warn('spazio', e); spazioDbx = 'errore' }
+}
+function spazioHtml() {
+  if (!spazioDbx) return '<small>Calcolo lo spazio…</small>'
+  if (spazioDbx === 'errore') return '<small>Spazio non disponibile</small>'
+  const { usato, totale } = spazioDbx
+  const mio = (Archivio.lib?.versioni || []).reduce((t, v) => t + (v.dimensione || 0), 0)
+  const pc = x => Math.min(100, x / totale * 100).toFixed(2) + '%'
+  return `<div class="spazio-dbx" role="img" aria-label="${dimTesto(usato)} / ${dimTesto(totale)}"><i style="width:${pc(usato)}"></i><i class="sp-mio" style="width:${pc(Math.min(mio, usato))}"></i></div>
+        <small>${dimTesto(usato)} usati su ${dimTesto(totale)} · ${dimTesto(Math.max(0, totale - usato))} liberi</small>
+        ${mio ? `<small class="sp-legenda"><i></i>InPlace occupa ${dimTesto(mio)}</small>` : ''}`
+}
+
 async function impostazioni() {
   const fondo = document.createElement('div')
   fondo.className = 'modale-fondo'
@@ -3575,12 +3602,16 @@ async function impostazioni() {
         </div>
         <small>Un file .inplace-tema cambia colori, font e disposizione dell'app. Vale per questo dispositivo; Originale torna all'aspetto di InPlace.</small></div>
       <div class="imp"><b>Dropbox</b><small>Collegato${memo.get('bounces-nome') ? ' come ' + esc(memo.get('bounces-nome')) : ''}. I file restano nel tuo Dropbox, in Applicazioni/Bounces Studio.</small>
+        ${spazioHtml()}
         <button class="btn" data-esci>Scollega Dropbox</button></div>
       <div class="imp"><b>Supporto, privacy e licenze</b><small><a href="supporto.html" target="_blank" rel="noopener">Supporto</a> · <a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="LICENSES/README.txt" target="_blank" rel="noopener">Licenze open source</a> (lamejs, LGPL-3.0)</small></div>
       <div class="fondo-modale"><button class="btn pieno" data-ok>Fatto</button></div></div>`
   }
   await disegna()
   document.body.append(fondo)
+  // lo spazio si chiede a Dropbox ogni volta che si aprono le Impostazioni; intanto c'è "Calcolo lo spazio…"
+  if (!Archivio.senzaRete) leggiSpazioDbx().then(() => { if (fondo.isConnected) disegna() })
+  else if (!spazioDbx) spazioDbx = 'errore'
   fondo.addEventListener('click', async e => {
     const b = e.target.closest('[data-imp]')
     if (b) {
