@@ -3043,10 +3043,16 @@ function chiaveDaLink(t) {
   const m = t.match(/#\/ascolta\/([A-Za-z0-9_-]+)/) || t.match(/[?&]a=([A-Za-z0-9_-]+)/) || t.match(/^([A-Za-z0-9_-]+)$/)
   return m && CHIAVE_OK.test(m[1]) ? m[1] : null
 }
-document.addEventListener('submit', e => {
+// link corto (19/12): inplaceapp.pages.dev/l/CODICE → i dati del link, chiesti al server
+async function chiaveDaCorto(t) {
+  const m = String(t || '').match(/inplaceapp\.pages\.dev\/l\/([A-Za-z0-9]{7})\b/)
+  if (!m) return null
+  try { const j = await (await fetch(CORTI_API + 'corto?c=' + m[1], { cache: 'no-store' })).json(); return CHIAVE_OK.test(j.a || '') ? j.a : null } catch { return null }
+}
+document.addEventListener('submit', async e => {
   if (!e.target.matches('.link-condiviso')) return
   e.preventDefault()
-  const k = chiaveDaLink(e.target.link.value)
+  const k = chiaveDaLink(e.target.link.value) || await chiaveDaCorto(e.target.link.value)
   if (!k) return avviso('Questo non sembra un link d’ascolto di InPlace', true)
   e.target.link.blur()
   location.hash = '#/ascolta/' + k

@@ -16,6 +16,8 @@ const RITORNO_DBX = IN_APP ? 'db-n4cc976oiv2lwlt://2/token' : RITORNO
 const allApp = m => { try { window.webkit.messageHandlers.inplace.postMessage(m) } catch {} }
 // server dei commenti di chi ascolta da un link (Cloudflare, 20/11). Vuoto = commenti degli artisti spenti
 const COMMENTI_API = 'https://bounces-3qh.pages.dev/api/'
+// link corti (19/12): stesso codice e stesso database del server dei commenti, all'indirizzo dei link (server/carica.sh)
+const CORTI_API = 'https://inplaceapp.pages.dev/api/'
 
 const memo = {
   get: k => { try { return localStorage.getItem(k) } catch { return null } },
@@ -916,14 +918,31 @@ async function attivaCondivisione(pid) {
     c = trova('progetti', pid).condivisione
   }
   // nella ?a=... e non dopo il #: WhatsApp da PC (Web/Desktop) perde la parte dopo il # e l'artista vedeva "Collega Dropbox" (20/11)
-  await Ospiti.registra(pid).catch(e => console.warn('commenti', e))
-  return BASE_LINK + '?a=' + await comprimi(JSON.stringify({ m: c.diretto }))
+  const k = await Ospiti.registra(pid).catch(e => console.warn('commenti', e))
+  return linkCorto(rifProgetto(pid), k, await comprimi(JSON.stringify({ m: c.diretto })))
+}
+
+// link corto (19/12, Matteo): inplaceapp.pages.dev/l/CODICE. Su WhatsApp mostra nome del progetto, artista e copertina;
+// apre l'app se c'è (iPhone/Mac), se no App Store sui dispositivi Apple e il sito su Android/Windows. Sempre lo stesso per
+// lo stesso link. Se il server non risponde si dà il link lungo di sempre (?a=...), che continua a funzionare
+async function linkCorto(r, k, a) {
+  const lungo = BASE_LINK + '?a=' + a, c = r.c()
+  if (!k || !c || !c.segreto) return lungo
+  try {
+    const r = await fetch(CORTI_API + 'corto', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ k, segreto: c.segreto, a, l: typeof Lingua !== 'undefined' && Lingua.en ? 'en' : 'it' }) })
+    const j = await r.json()
+    return /^https:\/\/inplaceapp\.pages\.dev\/l\/[A-Za-z0-9]{7}$/.test(j.url) ? j.url : lungo
+  } catch (e) { console.warn('link corto', e); return lungo }
 }
 
 // spegne il link d'ascolto: la scheda e i link pubblici dei file smettono di funzionare
 async function revocaCondivisione(pid) {
   const p = trova('progetti', pid), c = p.condivisione
   if (!c) return
+  // spegne anche il link corto (il server all'indirizzo dei link ha il codice nuovo; stesso database)
+  if (c.diretto && c.segreto) await fetch(CORTI_API + 'link', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ k: await Ospiti.chiave(c.diretto), segreto: c.segreto, via: true }) }).catch(() => {})
   if (COMMENTI_API && c.diretto && c.segreto) await Ospiti.chiama('link', { k: await Ospiti.chiave(c.diretto), segreto: c.segreto, via: true }).catch(() => {})
   await Dbx.revoca(c.url)
   const bids = new Set(L().brani.filter(b => b.progetto_id === pid).map(b => b.id))
@@ -978,12 +997,15 @@ async function attivaCondivisioneAutore(chiave, nome) {
     cambiaAutoreC(chiave, x => Object.assign(x, { url: lk.url, diretto: lk.diretto }))
     c = L().autori_condivisi[chiave]
   }
-  await Ospiti.registraC(rifAutore(chiave)).catch(e => console.warn('commenti', e))
-  return BASE_LINK + '?a=' + await comprimi(JSON.stringify({ m: c.diretto }))
+  const k = await Ospiti.registraC(rifAutore(chiave)).catch(e => console.warn('commenti', e))
+  return linkCorto(rifAutore(chiave), k, await comprimi(JSON.stringify({ m: c.diretto })))
 }
 async function revocaCondivisioneAutore(chiave) {
   const c = (L().autori_condivisi || {})[chiave]
   if (!c) return
+  // spegne anche il link corto (il server all'indirizzo dei link ha il codice nuovo; stesso database)
+  if (c.diretto && c.segreto) await fetch(CORTI_API + 'link', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ k: await Ospiti.chiave(c.diretto), segreto: c.segreto, via: true }) }).catch(() => {})
   if (COMMENTI_API && c.diretto && c.segreto) await Ospiti.chiama('link', { k: await Ospiti.chiave(c.diretto), segreto: c.segreto, via: true }).catch(() => {})
   await Dbx.revoca(c.url)
   const bids = new Set(braniAutore(L(), chiave).map(b => b.id))

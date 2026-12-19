@@ -15,6 +15,7 @@ export async function onRequestPost({request, env}){
       db.prepare("DELETE FROM commenti WHERE k = ?").bind(k),
       db.prepare("DELETE FROM ascolti WHERE k = ?").bind(k),
       db.prepare("DELETE FROM links WHERE k = ?").bind(k),
+      db.prepare("DELETE FROM corti WHERE k = ?").bind(k),
     ]);
     return json({ok: true});
   }

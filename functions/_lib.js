@@ -24,6 +24,9 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS hits(key TEXT PRIMARY KEY, n INTEGER NOT NULL, hour INTEGER NOT NULL)",
   // ascolti dai link (15/12): solo totali anonimi per brano (versione) del link. Niente su chi ascolta, niente sul suo dispositivo
   "CREATE TABLE IF NOT EXISTS ascolti(k TEXT NOT NULL, v INTEGER NOT NULL, volte INTEGER NOT NULL, fino REAL NOT NULL, sec REAL NOT NULL, ultimo INTEGER NOT NULL, PRIMARY KEY(k, v))",
+  // link corti (19/12, Matteo: anteprima con il nome del progetto su WhatsApp, e che apra l'app): c = codice nel link
+  // inplaceapp.pages.dev/l/c, a = i dati del link lungo (?a=...), l = lingua del produttore per l'anteprima
+  "CREATE TABLE IF NOT EXISTS corti(c TEXT PRIMARY KEY, k TEXT NOT NULL UNIQUE, a TEXT NOT NULL, l TEXT NOT NULL, creato INTEGER NOT NULL)",
 ];
 let schemaReady = null;
 export function ready(db){
@@ -90,4 +93,25 @@ export async function limited(db, request, action, max){
     db.prepare("DELETE FROM ascolti WHERE ultimo < ?").bind(Math.floor(Date.now() / 1000) - SCADENZA_COMMENTI),
   ]);
   return (row?.n || 0) > max;
+}
+
+// ---- link corti (19/12) ----
+export const CORTI = "https://inplaceapp.pages.dev";
+export const SITO = "https://femaal9.github.io/inplace/";
+export const APP_STORE = "https://apps.apple.com/app/id6847858006";
+export const C_RE = /^[A-Za-z0-9]{7}$/;
+export const A_RE = /^[A-Za-z0-9_-]{8,4000}$/;
+// a (base64url di deflate-raw di {"m": scheda}) → indirizzo diretto della scheda su Dropbox, o null
+export async function schedaDi(a){
+  try{
+    const bin = Uint8Array.from(atob(a.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+    const testo = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+    const m = String(JSON.parse(testo).m || "");
+    return soloDropbox(m) ? m : null;
+  }catch{ return null; }
+}
+export const soloDropbox = u => { try{ const x = new URL(u); return x.protocol === "https:" && x.hostname === "dl.dropboxusercontent.com"; }catch{ return false; } };
+export function codice(){
+  const az = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789", b = crypto.getRandomValues(new Uint8Array(7));
+  return Array.from(b, x => az[x % az.length]).join("");
 }
