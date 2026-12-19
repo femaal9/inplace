@@ -927,11 +927,13 @@ async function attivaCondivisione(pid) {
 // lo stesso link. Se il server non risponde si dà il link lungo di sempre (?a=...), che continua a funzionare
 async function linkCorto(r, k, a) {
   const lungo = BASE_LINK + '?a=' + a, c = r.c()
-  if (!k || !c || !c.segreto) return lungo
+  if (!c || !c.segreto || !c.diretto) return lungo
   try {
-    const r = await fetch(CORTI_API + 'corto', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ k, segreto: c.segreto, a, l: typeof Lingua !== 'undefined' && Lingua.en ? 'en' : 'it' }) })
-    const j = await r.json()
+    k = k || await Ospiti.chiave(c.diretto)
+    const manda = (dove, corpo) => fetch(CORTI_API + dove, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) })
+    // registra il link anche qui (stesso database, si può ripetere): se il server dei commenti non ha risposto, il corto esce lo stesso
+    await manda('link', { k, segreto: c.segreto }).catch(() => {})
+    const j = await (await manda('corto', { k, segreto: c.segreto, a, l: typeof Lingua !== 'undefined' && Lingua.en ? 'en' : 'it' })).json()
     return /^https:\/\/inplaceapp\.pages\.dev\/l\/[A-Za-z0-9]{7}$/.test(j.url) ? j.url : lungo
   } catch (e) { console.warn('link corto', e); return lungo }
 }
