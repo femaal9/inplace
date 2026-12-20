@@ -1258,3 +1258,5 @@ body.ospite .azioni .imp-ascolto { margin-left: 1px; }  /* l'icona a filo coi ti
 /* logo più grande nell'app (16/12, Matteo): telefono 21 px (era 17), computer 22 (era 19); la banda resta 44 px */
 .logo { font-size: 22px; }
 @media (max-width: 760px) { #barra .logo { font-size: 21px; } }
+/* app per Mac (20/12, Matteo): il logo finiva sotto i tre pallini rosso/giallo/verde della finestra: lo spostiamo a destra */
+html.mac-app #barra .barra-sx { padding-left: 72px; }
