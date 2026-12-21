@@ -253,13 +253,15 @@ const sbaglio = e => { console.error(e); avviso(e.message || String(e), true) }
 // --- dati ---
 async function caricaLib() {
   S.lib = S.ospite ? S.ospite.lib : await api('GET', '/api/libreria')
+  const veri = !S.ospite && Imp.get('doppioni', 'versioni') === 'brani' ? separaVersioni(S.lib) : new Map()
   S.perId = new Map(S.lib.progetti.map(p => [p.id, p]))
   setTimeout(() => Adattivo.preparaTutti(), 300)  // colori Adattivo pronti in anticipo
-  S.perBrano = new Map(S.lib.brani.map(b => [b.id, b]))
-  S.info = new Map()
+  S.perBrano = new Map([...veri, ...S.lib.brani.map(b => [b.id, b])])
+  S.info = new Map([...veri.values()].map(b => [b.id, scomponi(b.titolo)]))
   const autori = new Map()
   for (const b of S.lib.brani) {
     const x = scomponi(b.titolo)
+    if (b.vero) x.nome += ' · ' + b.etichetta  // riga di una versione ("Brano a parte"): il nome dice quale
     S.info.set(b.id, x)
     for (const a of x.autori) {
       const k = norm(a)
@@ -291,6 +293,30 @@ async function caricaLib() {
   S.autori = [...autori.values()].filter(e => e.scrive).sort((a, b) => b.brani.length - a.brani.length || a.nome.localeCompare(b.nome))
   S.perAutore = autori
 }
+// "Brano a parte" anche per i brani che ci sono già (21/12, Matteo: un utente lo sceglie ma le versioni restano sotto
+// un titolo). Solo un modo di vedere, su questo dispositivo: ogni versione di un brano con più versioni diventa una riga,
+// con id = -id della versione e vero = id del brano. Su Dropbox e nei dati non cambia niente: api() riporta tutto al
+// brano vero (o alla versione, se si elimina una riga). Tornando a "Nuova versione" le righe si riuniscono.
+function separaVersioni(lib) {
+  const l = Archivio.lib, veri = new Map()
+  if (!l) return veri
+  const ncom = new Map()
+  for (const m of l.commenti) ncom.set(m.versione_id, (ncom.get(m.versione_id) || 0) + 1)
+  const righe = []
+  for (const b of lib.brani) {
+    const vs = (b.nver || 0) > 1 ? l.versioni.filter(v => v.brano_id === b.id).sort((x, y) => (x.creato || 0) - (y.creato || 0) || x.id - y.id) : []
+    if (vs.length < 2) { righe.push(b); continue }
+    veri.set(b.id, b)
+    vs.forEach((v, i) => righe.push({ ...b, id: -v.id, vero: b.id, versione_id: v.id, etichetta: v.etichetta, stato: v.stato || null,
+      bpm: v.bpm, bpm_auto: v.bpm_auto, tonalita: v.tonalita, tonalita_auto: v.tonalita_auto, durata: v.durata, audio: v.path ? 1 : 0,
+      nver: 1, ncom: ncom.get(v.id) || 0, aggiornato: v.creato || b.aggiornato, ordine: b.ordine + i / 1000 }))
+  }
+  lib.brani = righe
+  for (const p of lib.progetti) p.n_brani = righe.filter(b => b.progetto_id === p.id).length
+  return veri
+}
+// il brano vero di una riga (le righe delle versioni hanno id negativo)
+const branoVero = id => S.perBrano.get(id)?.vero || id
 const alfabetico = (a, b) => S.info.get(a.id).nome.localeCompare(S.info.get(b.id).nome, 'it', { sensitivity: 'base', numeric: true }) || a.id - b.id
 const braniDi = pid => S.lib.brani.filter(b => b.progetto_id === pid)
   .sort(confrontoBrani(modoOrdine(S.perId.get(pid)), b => b.aggiornato || b.creato || 0, alfabetico))
@@ -715,11 +741,14 @@ function pagHomeClassica() {
 
 // HOME con la casetta (15/12, Matteo): l'app si apre qui. Commenti nuovi degli artisti, ascoltati di recente, più ascoltati.
 // Un brano conta come ascoltato dopo 10 s (vedi Conta); i numeri partono dal 15/12
-const braniRecenti = () => S.lib.brani.filter(b => b.ascoltato).sort((a, b) => b.ascoltato - a.ascoltato).slice(0, 8)
+// ascolti e "Ascoltati di recente" sono del brano, non della versione: con "Brano a parte" in Home conta una riga sola,
+// quella della versione attiva (21/12)
+const unaPerBrano = b => !b.vero || b.versione_id === S.perBrano.get(b.vero)?.versione_id
+const braniRecenti = () => S.lib.brani.filter(b => b.ascoltato && unaPerBrano(b)).sort((a, b) => b.ascoltato - a.ascoltato).slice(0, 8)
 // "Più ascoltati" (15/12, Matteo: "capire quali demo vengono ascoltate di più, non mi interessa da chi"): i tuoi ascolti + quelli dal link
-const dalLink = bid => { const a = (S.ascoltiLink || []).find(x => x.brano_id === bid); return a ? a.volte : 0 }
+const dalLink = bid => { bid = branoVero(bid); const a = (S.ascoltiLink || []).find(x => x.brano_id === bid); return a ? a.volte : 0 }
 const totAscolti = b => (b.ascolti || 0) + dalLink(b.id)
-const braniTop = () => S.lib.brani.filter(b => totAscolti(b)).sort((a, b) => totAscolti(b) - totAscolti(a) || (b.ascoltato || 0) - (a.ascoltato || 0)).slice(0, 10)
+const braniTop = () => S.lib.brani.filter(b => totAscolti(b) && unaPerBrano(b)).sort((a, b) => totAscolti(b) - totAscolti(a) || (b.ascoltato || 0) - (a.ascoltato || 0)).slice(0, 10)
 const nAscolti = n => n === 1 ? '1 ascolto' : `${n} ascolti`
 function rigaHome(b, ctx, destra, i = null, sottoHtml = null) {
   const p = S.perId.get(b.progetto_id), x = S.info.get(b.id), c = S.coda[S.i], ora = c && c.bid === b.id, suona = ora && !A.paused
@@ -961,13 +990,13 @@ function pagCartella(arg) {
 // --- pannello "in riproduzione" / dettagli del brano ---
 async function apriBrano(bid, forza = false) {
   S.schermo = false
-  if (S.pann && S.pann.bid === bid && !forza) { S.pann = null; return ridisegna() }
-  const b = S.perBrano.get(bid)
+  const b = S.perBrano.get(bid), vero = branoVero(bid)
+  if (S.pann && S.pann.bid === vero && !forza) { S.pann = null; return ridisegna() }
   if (!b) return
   try {
-    S.pann = { bid, prog: await api('GET', `/api/progetti/${b.progetto_id}`) }
+    S.pann = { bid: vero, prog: await api('GET', `/api/progetti/${b.progetto_id}`) }
     S.scelta = bid
-    segnaLetti((S.lib.commenti_nuovi || []).filter(m => m.brano_id === bid).map(m => m.id))
+    segnaLetti((S.lib.commenti_nuovi || []).filter(m => m.brano_id === vero).map(m => m.id))
   } catch (e) { return sbaglio(e) }
   ridisegna()
   $('#pannello').scrollTop = 0
@@ -1306,11 +1335,12 @@ function apriPlayer() {
   const c = S.coda[S.i]
   if (!c) return
   if (telefono()) return apriSchermo()
-  if (!S.ospite && !(S.pann && S.pann.bid === c.bid)) apriBrano(c.bid, true)
+  if (!S.ospite && !(S.pann && S.pann.bid === branoVero(c.bid))) apriBrano(c.bid, true)
 }
 
 // un brano da una lista: la coda diventa quella lista
 function suonaBrano(bid, vid = null) {
+  if (vid && S.perBrano.has(-vid)) { bid = -vid; vid = null }  // "Brano a parte": quella versione ha la sua riga
   const c = S.coda[S.i]
   if (c && c.bid === bid && (!vid || c.vid === vid)) return A.paused ? A.play() : A.pause()
   const { vista, arg } = rotta()
@@ -1334,7 +1364,7 @@ async function vai(i) {
   // il pannello a destra segue il brano in ascolto (15/12, Matteo): se mostrava quello di prima passa al nuovo,
   // ma non mentre scrivi lì dentro (un commento, il testo)
   const inPann = document.activeElement && document.activeElement.closest?.('#pannello') && campoAttivo()
-  if (!S.ospite && S.pann && prima && S.pann.bid === prima.bid && c.bid !== prima.bid && !inPann) apriBrano(c.bid, true)
+  if (!S.ospite && S.pann && prima && S.pann.bid === branoVero(prima.bid) && branoVero(c.bid) !== S.pann.bid && !inPann) apriBrano(c.bid, true)
   Avvio.sveglia()  // siamo ancora dentro il tocco: iOS lascia partire Web Audio solo così
   Avvio.ferma()
   segnaAscolto(c.pid)
@@ -1465,7 +1495,7 @@ function disegnaPlayer() {
   $('#pl-play').innerHTML = A.paused ? IC.play : IC.pausa
   $('#pl-loop').classList.toggle('on', S.loop)
   $('#pl-casuale').classList.toggle('on', S.casuale)
-  $('#pl-pannello').classList.toggle('on', !!S.pann && !!c && S.pann.bid === c.bid)
+  $('#pl-pannello').classList.toggle('on', !!S.pann && !!c && S.pann.bid === branoVero(c.bid))
   if (!c) { document.title = 'InPlace'; S.schermo = false; disegnaSchermo(); return }
   const b = S.perBrano.get(c.bid), p = S.perId.get(c.pid)
   $('#player').style.setProperty('--c', coloreDi(p))
@@ -1835,7 +1865,7 @@ $('#pl-pannello').addEventListener('click', () => {
   if (S.ospite) return
   const c = S.coda[S.i]
   if (!c) return
-  if (S.pann && S.pann.bid === c.bid) { S.pann = null; return ridisegna() }
+  if (S.pann && S.pann.bid === branoVero(c.bid)) { S.pann = null; return ridisegna() }
   apriBrano(c.bid, true)
 })
 $('#pl-cover').addEventListener('click', () => { const c = S.coda[S.i]; if (c && !telefono()) apriBrano(c.bid, true) })
@@ -1946,8 +1976,8 @@ function menuBrano(x, y, bid) {
     { testo: b.preferito ? 'Togli dai Preferiti' : 'Aggiungi ai Preferiti', az: 'm-cuore' },
     { testo: 'Nuova versione...', az: 'm-versione' },
     ...(rotta().vista !== 'progetto' ? [{ testo: 'Vai al progetto', az: 'm-progetto' }] : []),
-    ...(b.audio ? [Off.scelto('b', b.id) ? { testo: 'Togli da offline', az: 'offline', arg: 'b:' + b.id }
-      : Off.scelto('p', b.progetto_id) ? null : { testo: 'Rendi disponibile offline', az: 'offline', arg: 'b:' + b.id }].filter(Boolean) : []),
+    ...(b.audio ? [Off.scelto('b', b.vero || b.id) ? { testo: 'Togli da offline', az: 'offline', arg: 'b:' + (b.vero || b.id) }
+      : Off.scelto('p', b.progetto_id) ? null : { testo: 'Rendi disponibile offline', az: 'offline', arg: 'b:' + (b.vero || b.id) }].filter(Boolean) : []),
     ...(b.audio ? [{ testo: 'Scarica il file', az: 'm-scarica' }] : []),
     '-',
     // se il nome del file è stato letto male, il brano si sposta (con le versioni e la cartella su Dropbox)
@@ -3012,9 +3042,10 @@ document.addEventListener('click', async e => {
 
 async function eliminaBrano(bid) {
   const b = S.perBrano.get(bid)
-  if (!confirm(`Eliminare “${S.info.get(bid).nome}” con tutte le versioni? Non si può annullare.`)) return
+  if (!confirm(b.vero ? `Eliminare la versione “${S.info.get(bid).nome}”? Le altre versioni restano. Non si può annullare.`
+    : `Eliminare “${S.info.get(bid).nome}” con tutte le versioni? Non si può annullare.`)) return
   await api('DELETE', `/api/brani/${bid}`)
-  if (S.pann && S.pann.bid === bid) S.pann = null
+  if (S.pann && S.pann.bid === branoVero(bid) && !b.vero) S.pann = null
   if (S.coda[S.i]?.bid === bid) { A.pause(); S.coda.splice(S.i, 1); S.i = -1 }
   avviso(`“${S.info.get(b.id).nome}” eliminato`)
   await ricarica()
@@ -3615,7 +3646,7 @@ async function impostazioni() {
         <small>Leggera: MP3 a 320 kbps, circa 7 MB a brano invece di 30. La fa il dispositivo scaricando il brano e resta solo qui: su Dropbox non si aggiunge niente.</small></div>
       <div class="imp"><b>Brano che c'è già</b>
         ${scelta('doppioni', [['versioni', 'Nuova versione'], ['brani', 'Brano a parte']], Imp.get('doppioni', 'versioni'))}
-        <small>Caricando un file con lo stesso titolo di un brano: lo aggiunge alle sue versioni, o fa un altro brano nella lista, distinto dal numero di V. Trascinarlo sopra un brano fa sempre una nuova versione.</small></div>
+        <small>Nuova versione: le versioni di un brano stanno sotto un solo titolo e un file con lo stesso titolo si aggiunge a quelle. Brano a parte: ogni versione è una riga a sé nelle liste, anche per i brani che hai già, e un file con lo stesso titolo fa un’altra riga, distinta dal numero di V. Cambia solo come li vedi su questo dispositivo: su Dropbox resta tutto com’è. Trascinare un file sopra un brano fa sempre una nuova versione.</small></div>
       <div class="imp"><b>Sul dispositivo</b><small>${nOff ? `${nOff === 1 ? '1 brano' : nOff + ' brani'} offline · ` : 'Niente offline · '}${(spazio / 1e6).toFixed(spazio > 1e9 ? 0 : 1)} MB usati</small>
         ${nOff ? '<button class="btn" data-togli-tutto>Togli tutti i download</button>' : ''}</div>
       <div class="imp"><b>Colore</b>
@@ -3644,6 +3675,7 @@ async function impostazioni() {
     if (b) {
       Imp.set(b.dataset.imp, b.dataset.val)
       if (b.dataset.imp === 'qualita-offline') Off.sincronizza()
+      if (b.dataset.imp === 'doppioni') { S.pann = null; await ricarica() }  // le righe delle versioni si separano o si riuniscono subito
       if (b.dataset.imp === 'colore') { Adattivo.chiave = ''; if (Imp.get('colore') === 'adattivo') { adattivoQui(); Adattivo.preparaTutti() } applicaColore(); disegnaOndaPannello() }
       return disegna()
     }

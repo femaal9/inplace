@@ -603,10 +603,20 @@ const ROTTE = {
 
 async function api(metodo, url, dati = {}) {
   if (!Archivio.lib) await Archivio.apri()
-  const m = url.match(/^\/api\/(\w+)(?:\/(\d+))?(?:\/(\w+))?/) || []
-  const f = ROTTE[`${metodo} ${m[1]}${m[2] ? '/:id' : ''}${m[3] ? '/' + m[3] : ''}`]
+  const m = url.match(/^\/api\/(\w+)(?:\/(-?\d+))?(?:\/(\w+))?/) || []
+  let tab = m[1], id = m[2] ? +m[2] : null
+  // righe delle versioni ("Brano a parte", 21/12): id = -id della versione. Valgono per il brano vero; eliminarne una
+  // toglie solo quella versione (se è l'ultima, il brano)
+  if (tab === 'brani' && id < 0) {
+    const v = trova('versioni', -id)
+    if (metodo === 'DELETE' && !m[3] && L().versioni.filter(x => x.brano_id === v.brano_id).length > 1) { tab = 'versioni'; id = v.id }
+    else id = v.brano_id
+  }
+  if (dati && Array.isArray(dati.ids) && dati.ids.some(x => x < 0))
+    dati = { ...dati, ids: [...new Set(dati.ids.map(x => x < 0 ? L().versioni.find(v => v.id === -x)?.brano_id : x).filter(Boolean))] }
+  const f = ROTTE[`${metodo} ${tab}${id !== null ? '/:id' : ''}${m[3] ? '/' + m[3] : ''}`]
   if (!f) throw new Error('Rotta sconosciuta: ' + metodo + ' ' + url)
-  return (await f(m[2] ? +m[2] : null, dati || {})) || { ok: true }
+  return (await f(id, dati || {})) || { ok: true }
 }
 
 // --- caricamenti: il file va dritto nel Dropbox di chi carica ---

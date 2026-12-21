@@ -150,8 +150,8 @@ const Lingua = (() => {
     'Leggera: MP3 a 320 kbps, circa 7 MB a brano invece di 30. La fa il dispositivo scaricando il brano e resta solo qui: su Dropbox non si aggiunge niente.':
       'Light: 320 kbps MP3, about 7 MB per track instead of 30. Your device makes it while downloading the track and it stays only here: nothing is added to Dropbox.',
     'Brano che c\'è già': 'Track that already exists', 'Nuova versione': 'New version', 'Brano a parte': 'Separate track',
-    'Caricando un file con lo stesso titolo di un brano: lo aggiunge alle sue versioni, o fa un altro brano nella lista, distinto dal numero di V. Trascinarlo sopra un brano fa sempre una nuova versione.':
-      'When you upload a file with the same title as a track: add it to that track’s versions, or make a separate track in the list, told apart by its V number. Dropping it on a track always makes a new version.',
+    'Nuova versione: le versioni di un brano stanno sotto un solo titolo e un file con lo stesso titolo si aggiunge a quelle. Brano a parte: ogni versione è una riga a sé nelle liste, anche per i brani che hai già, e un file con lo stesso titolo fa un’altra riga, distinta dal numero di V. Cambia solo come li vedi su questo dispositivo: su Dropbox resta tutto com’è. Trascinare un file sopra un brano fa sempre una nuova versione.':
+      'New version: a track’s versions sit under one title, and a file with the same title is added to them. Separate track: every version is its own row in your lists, including tracks you already have, and a file with the same title makes another row, told apart by its V number. This only changes how you see them on this device: nothing changes on Dropbox. Dropping a file on a track always makes a new version.',
     'Calcolo lo spazio…': 'Checking space…', 'Spazio non disponibile': 'Space not available',
     'Sul dispositivo': 'On this device', 'Niente offline': 'Nothing offline', 'Togli tutti i download': 'Remove all downloads',
     'Colore': 'Color', 'Del tema': 'Theme’s', 'Bianco': 'White', 'Giallo': 'Yellow', 'Lilla': 'Lilac', 'Azzurro': 'Light blue', 'Rosa': 'Pink',
