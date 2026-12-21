@@ -120,14 +120,57 @@ function coloreTesto(s) {
 // e resta nel dispositivo (Cache Storage): alla riapertura c'è subito. Se Dropbox non sa farla, si torna alla foto.
 const Mini = {
   url: new Map(), attesa: new Set(), no: new Set(),
+  // subito quello che c'è (21/12, Matteo: "le voglio istantanee"): la misura giusta, la stessa foto di prima dell'ultima
+  // modifica al progetto, o l'altra misura; quella precisa arriva da sola appena pronta
+  pronta: new Map(), quando_: new Map(),  // cover|misura → url più recente (la copertina cambiata tiene lo stesso nome)
+  chiave: (p, grande) => `${p.cover}|${p.modificato}|${grande ? 'g' : 'p'}`,
+  richiesta: k => new Request(location.origin + location.pathname.replace(/[^/]*$/, '') + '__mini/' + encodeURIComponent(k)),
+  segna(k, blob) {
+    const u = URL.createObjectURL(blob), m = k.match(/^(.*)\|([^|]*)\|([gp])$/)
+    this.url.set(k, u)
+    if (m) { const c = m[1] + '|' + m[3]; if (!(this.quando_.get(c) > +m[2])) { this.pronta.set(c, u); this.quando_.set(c, +m[2]) } }
+    return u
+  },
+  // all'apertura: tutte le foto salvate sul dispositivo in memoria, prima di disegnare
+  async prepara() {
+    try {
+      const c = await caches.open('inplace-mini')
+      await Promise.all((await c.keys()).map(async x => {
+        const k = decodeURIComponent(x.url.split('__mini/')[1] || '')
+        if (k && !this.url.has(k)) this.segna(k, await (await c.match(x)).blob())
+      }))
+    } catch {}
+  },
+  // copertina appena scelta: si usa quella, senza aspettare che Dropbox faccia la miniatura
+  async nuova(p, blob) {
+    this.no.delete(p.cover)
+    if (Off.cover.has(p.cover)) {  // progetto offline: la copia sul dispositivo era quella vecchia
+      Off.cover.set(p.cover, URL.createObjectURL(blob))
+      try { await conCache(c => c.put(BASE_OFF + 'c/' + encodeURIComponent(p.cover), new Response(blob, { headers: { 'Content-Type': 'image/jpeg' } }))) } catch {}
+    }
+    for (const grande of [false, true]) {
+      const k = this.chiave(p, grande)
+      this.segna(k, blob)
+      try { await (await caches.open('inplace-mini')).put(this.richiesta(k), new Response(blob, { headers: { 'Content-Type': 'image/jpeg' } })) } catch {}
+    }
+  },
+  // poi, con calma, quelle che mancano: così aprendo un progetto la foto grande c'è già
+  async anticipa(progetti) {
+    for (const p of progetti) for (const grande of [false, true]) {
+      const k = this.chiave(p, grande)
+      if (!p.cover || p.coverUrl || Archivio.senzaRete || this.url.has(k) || this.attesa.has(k) || this.no.has(p.cover)) continue
+      this.attesa.add(k)
+      await this.carica(p, grande, k).finally(() => this.attesa.delete(k))
+    }
+  },
   get(p, grande) {
-    const k = `${p.cover}|${p.modificato}|${grande ? 'g' : 'p'}`
+    const k = this.chiave(p, grande)
     if (this.url.has(k)) return this.url.get(k)
     if (!this.no.has(p.cover) && !this.attesa.has(k)) { this.attesa.add(k); this.carica(p, grande, k).finally(() => this.attesa.delete(k)) }
-    return this.no.has(p.cover) ? undefined : null
+    return this.pronta.get(p.cover + '|' + (grande ? 'g' : 'p')) || this.pronta.get(p.cover + '|' + (grande ? 'p' : 'g')) || (this.no.has(p.cover) ? undefined : null)
   },
   async carica(p, grande, k) {
-    const chiave = new Request(location.origin + location.pathname.replace(/[^/]*$/, '') + '__mini/' + encodeURIComponent(k))
+    const chiave = this.richiesta(k)
     let blob = null
     try { const c = await caches.open('inplace-mini'), x = await c.match(chiave); if (x) blob = await x.blob() } catch {}
     if (!blob && !Archivio.senzaRete && Dbx.collegato()) {
@@ -139,16 +182,17 @@ const Mini = {
       } catch { this.no.add(p.cover); return ridisegnaPresto() }
     }
     if (!blob) return
-    const u = URL.createObjectURL(blob)
-    try { const i = new Image(); i.src = u; await i.decode() } catch {}
-    this.url.set(k, u)
+    const tmp = URL.createObjectURL(blob)
+    try { const i = new Image(); i.src = tmp; await i.decode() } catch {}
+    URL.revokeObjectURL(tmp)
+    this.segna(k, blob)
     ridisegnaPresto()
   },
 }
 const urlCover = (p, grande = false) => {
   if (!p || !p.cover) return null
   if (p.coverUrl) return FotoCondivise.get(p.coverUrl)
-  if (Off.cover.has(p.cover)) return Off.cover.get(p.cover)
+  if (Off.cover.has(p.cover)) return (!Archivio.senzaRete && Mini.get(p, grande)) || Off.cover.get(p.cover)  // con la rete vince la foto aggiornata
   const m = Mini.get(p, grande)
   if (m !== undefined) return m
   return Archivio.senzaRete ? null : Dbx.linkSubito(p.cover, ridisegnaPresto)
@@ -395,6 +439,8 @@ document.addEventListener('pointerup', () => { premuto = false; setTimeout(() =>
 // (e il player) non si ridisegnava più fino al tocco dopo (15/12, Matteo: il player non passava al brano successivo)
 document.addEventListener('pointercancel', () => { premuto = false; setTimeout(() => S.sporco && ridisegna(), 50) }, true)
 document.addEventListener('visibilitychange', () => { premuto = false })
+// rilascio perso (tendine, finestre e trascinamenti del Mac se lo tengono): se il puntatore si muove senza tasti, non è premuto
+document.addEventListener('pointermove', e => { if (premuto && e.pointerType === 'mouse' && !e.buttons) { premuto = false; if (S.sporco) ridisegna() } }, true)
 
 function rotta() {
   const m = location.hash.match(/^#\/(\w*)\/?(.*)$/) || []
@@ -651,7 +697,7 @@ function rigaBrano(b, i, multi, ordinabile) {
   // il link dell'audio si chiede prima del clic: così il play parte subito (e su iPhone parte davvero)
   if (b.audio && !S.ospite && !Archivio.senzaRete && !Off.ha(b.versione_id)) Dbx.linkSubito(percorsoAscolto(b.versione_id))
   const off = !S.ospite && b.audio && Off.ha(b.versione_id), inArrivo = !off && !S.ospite && Off.scarica_.has(b.versione_id)
-  return `<div class="tr ${b.audio ? '' : 'muto'} ${suonabile(b) ? '' : 'spento'} ${ora ? 'ora' : ''} ${S.scelta === b.id ? 'scelta' : ''}" data-b="${b.id}" ${ordinabile ? 'draggable="true"' : ''}>
+  return `<div class="tr ${b.audio ? '' : 'muto'} ${suonabile(b) ? '' : 'spento'} ${ora ? 'ora' : ''}" data-b="${b.id}" ${ordinabile ? 'draggable="true"' : ''}>
     <span class="n">${suona ? '<span class="eq"><i></i><i></i><i></i></span>' : `<i>${i + 1}</i>`}${suonabile(b) ? `<button data-az="suona" title="Riproduci">${suona ? IC.pausa : IC.play}</button>` : ''}</span>
     <span class="tit">${multi ? coverHtml(p, 'mini') : ''}<span class="tt"><span class="riga-titolo"><b>${esc(x.nome)}</b>${ora ? `<span class="eq eq-tit ${suona ? '' : 'ferma'}"><i></i><i></i><i></i></span>` : ''}${S.ospite ? '' : `<button class="matita" data-az="rinomina" title="Modifica titolo, artista, autori...">${IC.matita}</button>`}</span><small>${x.tag ? `<em class="tag">${esc(x.tag)}</em>` : ''}${b.audio ? '' : '<em class="senza">SENZA AUDIO</em>'}${off ? `<span class="off-ic" title="Disponibile offline">${IC.offline}</span>` : inArrivo ? `<span class="off-ic arriva" title="Scarico per l’offline">${IC.offline}</span>` : ''}${esc(sotto)}${S.ospite && bpmKey(b) ? `<span class="bk"> · ${esc(bpmKey(b))}</span>` : ''}</small></span></span>
     ${multi ? `<a class="prog" href="#/progetto/${p.id}">${esc(p.titolo)}</a>` : ''}
@@ -1994,7 +2040,6 @@ document.addEventListener('contextmenu', e => {
   if (!r) return
   e.preventDefault()
   S.scelta = +r.dataset.b
-  $$('.tr').forEach(x => x.classList.toggle('scelta', +x.dataset.b === S.scelta))
   menuBrano(e.clientX, e.clientY, +r.dataset.b)
 })
 
@@ -2131,16 +2176,16 @@ function precompila(f, pid, cartella) {
 }
 const versioneScritta = v => { const m = String(v || '').trim().match(/^v?\s*(\d{1,3})$/i); return m ? 'V' + +m[1] : String(v || '').trim().slice(0, 20) }
 const rigaCredito = (c = { n: '', r: [], s: '' }) => `<div class="sc-cr">
-    <div class="sc-cr-testa"><input class="sc-cr-nome" value="${esc(c.n)}" list="sc-persone" placeholder="Nome" spellcheck="false">
+    <div class="sc-cr-testa"><input class="sc-cr-nome" value="${esc(c.n)}" data-elenco="sc-persone" autocomplete="off" placeholder="Nome" spellcheck="false">
       <button type="button" class="ic sc-cr-via" data-cr-via title="Togli">${IC.chiudi}</button></div>
     <div class="sc-ruoli">${RUOLI.map(([k, t]) => `<button type="button" class="chip-r ${c.r.includes(k) ? 'on' : ''}" data-ruolo="${k}">${t}</button>`).join('')}
-      <input class="sc-cr-strum" value="${esc(c.s || '')}" list="sc-strumenti" placeholder="Strumento: chitarra, basso..." spellcheck="false" ${c.r.includes('musicista') ? '' : 'hidden'}></div></div>`
+      <input class="sc-cr-strum" value="${esc(c.s || '')}" data-elenco="sc-strumenti" autocomplete="off" placeholder="Strumento: chitarra, basso..." spellcheck="false" ${c.r.includes('musicista') ? '' : 'hidden'}></div></div>`
 // i campi della scheda (caricamento e matita, 15/12): uguali nei due casi
 function campiScheda(d, i, legenda, segnapostoVer = 'V1') {
   return `<fieldset class="sc-file" data-i="${i}">
     ${legenda ? `<legend>${esc(legenda)}</legend>` : ''}
     <label class="sc-largo">Titolo<input name="titolo" value="${esc(d.titolo)}" required spellcheck="false"></label>
-    <label>Artista<input name="artista" value="${esc(d.artista)}" list="sc-artisti" spellcheck="false"></label>
+    <label>Artista<input name="artista" value="${esc(d.artista)}" data-elenco="sc-artisti" autocomplete="off" spellcheck="false"></label>
     <div class="sc-coppia">
       <label>Versione<input name="versione" value="${esc(d.versione)}" placeholder="${segnapostoVer}" spellcheck="false"></label>
       <label>Stato<select name="stato"><option value="">—</option>${STATI_SCHEDA.map(s => `<option value="${s}" ${d.stato === s ? 'selected' : ''}>${s.toUpperCase()}</option>`).join('')}</select></label>
@@ -2179,6 +2224,49 @@ function valoriScheda(fs) {
     produttore: crediti.filter(c => c.r.includes('produttore')).map(c => c.n).join(', '), crediti,
     versione: v('versione') ? versioneScritta(v('versione')) : null, stato: v('stato') || null }
 }
+// suggerimenti sotto il campo, fatti da noi (21/12): il menu di sistema (datalist) nell'app per Mac si impallava e toglieva
+// la scrittura. Il campo tiene sempre il fuoco. I nomi stanno nei <datalist> della scheda, usati solo come elenco
+function suggerimenti(fondo) {
+  let campo = null, box = null
+  const via = () => { box?.remove(); box = campo = null }
+  // strumenti: più d'uno separati da virgola, si completa l'ultimo
+  const inizio = c => c.dataset.elenco === 'sc-strumenti' ? c.value.lastIndexOf(',') + 1 : 0
+  const scegli = o => {
+    const c = campo, i = inizio(c)
+    c.value = (i ? c.value.slice(0, i) + ' ' : '') + o.textContent
+    via()
+    c.dispatchEvent(new Event('input', { bubbles: true })); via()
+    c.focus(); c.setSelectionRange(c.value.length, c.value.length)
+  }
+  const mostra = c => {
+    const q = norm(c.value.slice(inizio(c)))
+    const voci = !q ? [] : $$('option', document.getElementById(c.dataset.elenco) || fondo.querySelector('datalist')).map(o => o.value)
+      .filter(v => norm(v) !== q && (norm(v).startsWith(q) || norm(v).split(' ').some(p => p.startsWith(q))))
+      .sort((a, b) => norm(b).startsWith(q) - norm(a).startsWith(q)).slice(0, 6)
+    if (!voci.length) return via()
+    if (!box) { box = document.createElement('div'); box.className = 'sugg'; fondo.append(box) }
+    campo = c
+    box.innerHTML = voci.map(v => `<div class="sugg-v">${esc(v)}</div>`).join('')
+    const r = c.getBoundingClientRect(), h = box.offsetHeight, sotto = r.bottom + 4 + h < innerHeight
+    Object.assign(box.style, { left: r.left + 'px', width: r.width + 'px', top: (sotto ? r.bottom + 4 : Math.max(8, r.top - 4 - h)) + 'px' })
+  }
+  fondo.addEventListener('input', e => { if (e.target.matches('[data-elenco]')) mostra(e.target); else via() })
+  fondo.addEventListener('focusout', via)
+  fondo.addEventListener('scroll', via, true)
+  fondo.addEventListener('mousedown', e => { if (e.target.closest('.sugg')) e.preventDefault() })  // il campo non perde il fuoco
+  fondo.addEventListener('click', e => { const o = e.target.closest('.sugg-v'); if (o) { e.stopImmediatePropagation(); scegli(o) } }, true)
+  fondo.addEventListener('keydown', e => {
+    if (!box || e.isComposing) return
+    const v = $$('.sugg-v', box), i = v.findIndex(x => x.classList.contains('on'))
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      v[i]?.classList.remove('on')
+      v[(i + (e.key === 'ArrowDown' ? 1 : i < 0 ? 0 : -1) + v.length) % v.length].classList.add('on')
+    } else if (e.key === 'Enter' && i >= 0) scegli(v[i])
+    else if (e.key === 'Escape') via()
+    else return
+    e.preventDefault(); e.stopImmediatePropagation()
+  }, true)
+}
 // apre la scheda; alla conferma risolve con l'elenco dei fieldset, se no con null
 function apriScheda(titolo, intro, corpo, bottone) {
   return new Promise(ok => {
@@ -2190,6 +2278,7 @@ function apriScheda(titolo, intro, corpo, bottone) {
       <div class="fondo-modale"><button type="button" class="btn" data-annulla>Annulla</button><button class="btn pieno">${bottone}</button></div></form>`
     document.body.append(fondo)
     const form = $('form', fondo)
+    suggerimenti(fondo)
     const fine = v => { fondo.remove(); ok(v) }
     form.addEventListener('submit', e => { e.preventDefault(); fine($$('.sc-file', form)) })
     form.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.sc-cr input')) e.preventDefault() })
@@ -2370,6 +2459,7 @@ function scegliDestinazione(files) {
 }
 
 async function caricaVersione(bid, file, collegaA = null) {
+  bid = branoVero(bid)  // riga di una versione ("Brano a parte"): il file nuovo va al suo brano
   if (!AUDIO_EXT.test(file.name)) return avviso('Non è un file audio', true)
   const r = rigaCaricamento(file.name)
   try {
@@ -2386,7 +2476,7 @@ async function caricaCover(pid, file) {
   let tagliata
   try { tagliata = await ritagliaCover(file) } catch { return avviso('Non riesco ad aprire questa immagine', true) }
   if (!tagliata) return
-  try { await copertinaDropbox(pid, new File([tagliata], 'cover.jpg', { type: 'image/jpeg' })); await ricarica() } catch (e) { sbaglio(e) }
+  try { await copertinaDropbox(pid, new File([tagliata], 'cover.jpg', { type: 'image/jpeg' })); await Mini.nuova(Archivio.lib.progetti.find(x => x.id === pid), tagliata); await ricarica() } catch (e) { sbaglio(e) }
 }
 
 // prima di caricare la copertina (25/10, Matteo): la foto si ingrandisce e si sposta dentro il quadrato.
@@ -2465,7 +2555,7 @@ async function scaricaOspite(brani) {
   if (!S.ospite || !S.lib.progetti[0].scaricabile) return
   // iPhone: i file si preparano e poi si apre il foglio Condividi di iOS (Salva in File, AirDrop...), 08/12 Matteo.
   // Il foglio va aperto da un tocco: dopo l'attesa del download Safari non lo permette più, quindi serve il tasto "Salva"
-  if (IOS && navigator.canShare) {
+  if ((IOS || SCARICA_A_MANO) && navigator.canShare) {
     const file = []
     for (const [i, b] of brani.entries()) {
       const r = rigaCaricamento(`Preparo ${S.info.get(b.id)?.nome || b.titolo}${brani.length > 1 ? ` (${i + 1} di ${brani.length})` : ''}`)
@@ -2474,18 +2564,14 @@ async function scaricaOspite(brani) {
     }
     if (!file.length) return
     if (!navigator.canShare({ files: file })) return avviso('Questo telefono non riesce a salvare i file da qui', true)
-    S.ospite.pronti = file
+    S.pronti = file
     return finestraSalva(file)
   }
   for (const [i, b] of brani.entries()) {
     const r = rigaCaricamento(`Scarico ${S.info.get(b.id)?.nome || b.titolo}${brani.length > 1 ? ` (${i + 1} di ${brani.length})` : ''}`)
     try {
       const { blob, nome } = await fileOspite(b)
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(blob)
-      a.download = nome
-      a.click()
-      setTimeout(() => URL.revokeObjectURL(a.href), 60e3)
+      salvaBlob(blob, nome)
     } catch (e) { sbaglio(e) }
     r.fine()
   }
@@ -2509,6 +2595,27 @@ function finestraSalva(file) {
   document.body.append(m)
 }
 
+// App senza salvataggio dei file (iPhone e Mac fino alla 1.0.1 build 5): il link "download" apriva il file al posto di
+// InPlace (21/12). Lì si passa dal foglio Condividi; dalle app nuove (window.inplaceSalva) il file lo salva l'app
+let prossimoScarico = 0
+const SCARICA_A_MANO = IN_APP && !window.inplaceSalva
+function salvaBlob(blob, nome) {
+  if (SCARICA_A_MANO) {
+    const file = [new File([blob], nome, { type: TIPI_AUDIO[nome.split('.').pop().toLowerCase()] || blob.type || 'application/octet-stream' })]
+    if (!navigator.canShare?.({ files: file })) return avviso('Questa versione dell’app non riesce a salvare i file: aggiornala o usa InPlace dal browser', true)
+    S.pronti = file
+    return finestraSalva(file)
+  }
+  // uno al secondo: se due partono insieme WebKit ne perde uno
+  const ora = Date.now(), quando = Math.max(ora, prossimoScarico)
+  prossimoScarico = quando + 1000
+  setTimeout(() => {
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: nome })
+    document.body.append(a); a.click(); a.remove()
+    setTimeout(() => URL.revokeObjectURL(a.href), 60e3)
+  }, quando - ora)
+}
+
 // scaricare l'originale col suo nome ("TITOLO - V2.wav")
 async function scaricaVersione(vid) {
   const v = Archivio.lib.versioni.find(x => x.id === vid), b = v && Archivio.lib.brani.find(x => x.id === v.brano_id)
@@ -2516,11 +2623,7 @@ async function scaricaVersione(vid) {
   const r = rigaCaricamento('Scarico ' + (b ? S.info.get(b.id)?.nome || b.titolo : ''))
   try {
     const blob = await (await Dbx.scarica(v.path)).blob()
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = `${b ? b.titolo : 'brano'} - ${v.etichetta}${(v.path.match(/\.[^.]+$/) || [''])[0]}`
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 60e3)
+    salvaBlob(blob, `${b ? b.titolo : 'brano'} - ${v.etichetta}${(v.path.match(/\.[^.]+$/) || [''])[0]}`.replace(/[\/:*?"<>|]/g, '-'))
   } catch (e) { sbaglio(e) }
   r.fine()
 }
@@ -2654,6 +2757,24 @@ $('#scegli-foto-autore').addEventListener('change', async e => {
 $('#scegli-cover').addEventListener('change', e => { const f = e.target.files[0], { vista, arg } = rotta(); if (f && vista === 'progetto') caricaCover(+arg, f) })
 
 // --- trascinamento: file dal Finder (progetti, brani, versioni, cover) e righe per riordinare ---
+// l'app per Mac riceve la cartella trascinata ma la vede vuota (21/12): si sceglie da una finestra, che la fa leggere
+function scegliCartella(nome) {
+  return new Promise(ok => {
+    const fondo = document.createElement('div')
+    fondo.className = 'modale-fondo'
+    fondo.innerHTML = `<div class="modale"><h3>Conferma la cartella</h3>
+      <p>Il Mac fa leggere a InPlace una cartella solo se la scegli tu: premi il tasto e seleziona <b>${esc(nome)}</b>.</p>
+      <input type="file" webkitdirectory hidden>
+      <div class="fondo-modale" style="gap:8px"><button type="button" class="btn" data-annulla>Annulla</button><button type="button" class="btn pieno" data-scegli>Scegli cartella</button></div></div>`
+    document.body.append(fondo)
+    const inp = $('input', fondo), fine = v => { fondo.remove(); ok(v) }
+    inp.addEventListener('change', () => fine([...inp.files]))
+    fondo.addEventListener('click', e => {
+      if (e.target.closest('[data-scegli]')) return inp.click()
+      if (e.target.closest('[data-annulla]') || e.target === fondo) fine(null)
+    })
+  })
+}
 async function fileDaDrop(dt) {
   const voci = [...dt.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean)
   if (!voci.length) return { files: [...dt.files], cartella: null }
@@ -2694,7 +2815,8 @@ document.addEventListener('drop', async e => {
   const riga = e.target.closest?.('.tr'), suCover = e.target.closest?.('.testa .cover')
   const voceLib = e.target.closest?.('#lato .voce[href^="#/progetto/"]'), inLibreria = e.target.closest?.('#lato')
   const { vista, arg } = rotta()
-  const { files, cartella } = await fileDaDrop(e.dataTransfer)
+  let { files, cartella } = await fileDaDrop(e.dataTransfer)
+  if (cartella && !files.length && IN_APP) { files = await scegliCartella(cartella); if (!files) return }
   try {
     // a sinistra: sopra un progetto → in quel progetto; nel resto della libreria (o nel riquadro "Carica bounce") → smistati dal nome
     if (voceLib) return caricaBrani(+voceLib.getAttribute('href').split('/').pop(), files)
@@ -2840,9 +2962,9 @@ document.addEventListener('click', async e => {
         return ricarica()
       }
       case 'salva-file': {  // subito, dentro il tocco: se no iOS rifiuta il foglio Condividi
-        const file = S.ospite && S.ospite.pronti
+        const file = S.pronti
         if (!file) return
-        try { await navigator.share({ files: file }); S.ospite.pronti = null }
+        try { await navigator.share({ files: file }); S.pronti = null; chiudiMenu() }
         catch (e) { if (e.name !== 'AbortError') sbaglio(e) }
         return
       }
@@ -2908,7 +3030,6 @@ document.addEventListener('click', async e => {
       case undefined:
         if (riga && !e.target.closest('a')) {
           S.scelta = bRiga.id
-          $$('.tr').forEach(x => x.classList.toggle('scelta', +x.dataset.b === S.scelta))
           if (matchMedia('(max-width: 760px)').matches && bRiga.audio) suonaBrano(bRiga.id)
         }
         return
@@ -3822,13 +3943,14 @@ window.addEventListener('beforeunload', e => {
   try { if (await Dbx.ritorno()) avviso('Dropbox collegato') } catch (e) { sbaglio(e) }
   await Off.init()
   // le foto dei condivisi dal telefono, senza aspettare la rete per quelle nuove (al massimo 300 ms)
-  await Promise.race([FotoCondivise.prepara(Ascolto.lista().map(c => soloDropbox(c.cover))), new Promise(r => setTimeout(r, 300))])
+  await Promise.race([Promise.all([Mini.prepara(), FotoCondivise.prepara(Ascolto.lista().map(c => soloDropbox(c.cover)))]), new Promise(r => setTimeout(r, 300))])
   await mostra()
   allApp({ tipo: 'pronta' })  // l'app per iPhone può passare i file aperti con "Apri con InPlace" 
   if (S.lib && !S.ospite) {
     passaAscolti()
     if (Archivio.senzaRete) avviso('Senza rete: suonano i brani scaricati')
     Off.sincronizza()
+    Mini.anticipa(S.lib.progetti.slice().sort((a, b) => (b.modificato || 0) - (a.modificato || 0)))
     togliCopieAscolto()
     aggiornaSchede().then(commentiArtisti)  // i link già mandati prendono subito le novità della scheda (es. la V, 19/11)
   }

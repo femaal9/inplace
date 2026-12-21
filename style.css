@@ -221,8 +221,8 @@ h1.titolo-grande { margin-left: 0; padding: 4px 0; overflow: hidden; text-overfl
 /* le colonne seguono la larghezza della lista (container query), non della finestra: col pannello aperto si stringono */
 .tl { padding: 0 24px; container-type: inline-size; }
 .pagina .tl { padding: 0; }
-.tr, .tl-testa { display: grid; grid-template-columns: 16px minmax(0, 4fr) 120px 44px 80px 88px 24px 60px 28px; gap: 12px; align-items: center; padding: 0 16px; }
-.tl.multi .tr, .tl.multi .tl-testa { grid-template-columns: 16px minmax(0, 4fr) minmax(0, 1.6fr) 120px 44px 80px 88px 24px 60px 28px; }  /* 15/12, Matteo: più spazio a titolo e progetto, meno tra data e durata */ /* Versione larga come nei progetti (25/10: "V1 PREMIX" era tagliato) */
+.tr, .tl-testa { display: grid; grid-template-columns: 16px minmax(0, 4fr) 124px 44px 80px 88px 24px 60px 28px; gap: 12px; align-items: center; padding: 0 16px; }
+.tl.multi .tr, .tl.multi .tl-testa { grid-template-columns: 16px minmax(0, 4fr) minmax(0, 1.6fr) 124px 44px 80px 88px 24px 60px 28px; }  /* 15/12, Matteo: più spazio a titolo e progetto, meno tra data e durata */ /* Versione larga come nei progetti (25/10: "V1 PREMIX" era tagliato) */
 .tl-testa { height: 36px; color: var(--tenue); font-size: 13px; border-bottom: 1px solid color-mix(in srgb, var(--testo) 10%, transparent); margin-bottom: 12px; }
 .tl-testa svg { width: 15px; height: 15px; margin-left: auto; }
 .tl-testa > span:first-child { text-align: right; }
@@ -262,12 +262,12 @@ h1.titolo-grande { margin-left: 0; padding: 4px 0; overflow: hidden; text-overfl
 .tr.linea-sopra::before { top: -1px; }
 .tr.linea-sotto::after { bottom: -1px; }
 @container (max-width: 1000px) {
-  .tr, .tl-testa { grid-template-columns: 16px minmax(0, 4fr) 112px 40px 76px 24px 56px 28px; }
-  .tl.multi .tr, .tl.multi .tl-testa { grid-template-columns: 16px minmax(0, 4fr) minmax(0, 1.6fr) 112px 40px 76px 24px 56px 28px; }
+  .tr, .tl-testa { grid-template-columns: 16px minmax(0, 4fr) 124px 40px 76px 24px 56px 28px; }
+  .tl.multi .tr, .tl.multi .tl-testa { grid-template-columns: 16px minmax(0, 4fr) minmax(0, 1.6fr) 124px 40px 76px 24px 56px 28px; }
   .nasc2 { display: none; }
 }
 @container (max-width: 760px) {
-  .tr, .tl-testa, .tl.multi .tr, .tl.multi .tl-testa { grid-template-columns: 16px minmax(0, 1fr) 104px 28px 60px 32px; gap: 12px; }
+  .tr, .tl-testa, .tl.multi .tr, .tl.multi .tl-testa { grid-template-columns: 16px minmax(0, 1fr) 124px 28px 60px 32px; gap: 12px; }
   .nasc, .tr .prog, .tl-testa .prog { display: none; }
 }
 @container (max-width: 480px) {
@@ -501,11 +501,20 @@ body.ospite .tr .ver, body.ospite .tr .nasc2, body.ospite .tl-testa .ver, body.o
 .stato[data-s=mix] { background: #4c2a85; color: #dccbff; }
 .stato[data-s=master] { background: #155e36; color: #b6f5cf; }
 .tr .ver { display: flex; align-items: center; }
+/* 21/12: questa regola riaccendeva la colonna che sotto i 480 px è nascosta, e i ⋯ finivano fuori dalla riga */
+@container (max-width: 480px) { .tr .ver { display: none; } }
 .ver-nome { display: flex; align-items: center; min-width: 0; }
 .ver-riga { grid-template-columns: 28px minmax(0, 1fr) auto auto auto; row-gap: 0; }
 .ver-riga .muted { font-size: 11px; grid-column: 2 / -1; grid-row: 2; margin-top: -2px; }
 .ver-riga .link-btn { font-size: 11px; white-space: nowrap; }
 .ver-riga .ver-nome .campo { width: 52px; flex: none; }
+/* pannello stretto (21/12): attiva / Rendi attiva sotto, accanto alla data; prima finiva sotto lo stato */
+.versioni { container-type: inline-size; }
+@container (max-width: 340px) {
+  .ver-riga { grid-template-columns: 28px minmax(0, 1fr) auto auto; }
+  .ver-riga > :nth-child(3) { padding-right: 84px; }
+  .ver-riga > :nth-child(4) { grid-column: 2 / -1; grid-row: 2; justify-self: end; }
+}
 .pn-artista { font-size: 14px; color: var(--tenue); margin: -2px 0 2px -6px; }
 .menu { max-height: 70vh; overflow-y: auto; }
 
@@ -1150,7 +1159,7 @@ body.tema-copertina-grande .testa .avatar { border-radius: 50%; font-size: 84px;
 .sc-file input::placeholder { color: var(--spento); }
 .sc-file input:focus, .sc-file select:focus { outline: none; border-color: var(--testo); }
 .sc-coppia { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.scheda-carica .fondo-modale { gap: 8px; position: sticky; bottom: -20px; background: var(--hover); padding: 14px 0 0; margin-top: 16px; }
+.scheda-carica .fondo-modale { gap: 8px; position: sticky; bottom: -20px; background: var(--hover); padding: 14px 0 20px; margin: 16px 0 -20px; }
 @media (max-width: 760px) { .sc-file { grid-template-columns: 1fr; } .sc-file input, .sc-file select { font-size: 16px; height: 40px; } }
 
 /* credits (15/12): nella scheda, persone con i loro ruoli */
@@ -1171,6 +1180,10 @@ body.tema-copertina-grande .testa .avatar { border-radius: 50%; font-size: 84px;
 .sc-file .sc-cr-strum { flex: 1 1 200px; width: auto; height: 32px; font-size: 13px; }
 .sc-cr-piu { justify-self: start; height: 30px; font-size: 13px; }
 .sc-cr-piu svg { width: 12px; height: 12px; }
+/* suggerimenti sotto il campo (21/12) */
+.sugg { position: fixed; z-index: 80; box-sizing: border-box; padding: 4px; border-radius: 8px; background: var(--hover2); border: 1px solid color-mix(in srgb, var(--testo) 17%, var(--riq)); box-shadow: 0 12px 32px rgba(0,0,0,.5); }
+.sugg-v { padding: 8px; border-radius: 5px; font-size: 14px; color: var(--testo); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sugg-v:hover, .sugg-v.on { background: color-mix(in srgb, var(--testo) 14%, transparent); }
 /* credits nel pannello, come Spotify: nome (cliccabile) e sotto i ruoli */
 .carta.crediti .cr-riga { display: flex; flex-direction: column; gap: 2px; padding: 6px 0; }
 .carta.crediti .cr-riga b { font-weight: 700; font-size: 15px; }  /* nomi non cliccabili (15/12, Matteo) */
@@ -1198,7 +1211,7 @@ body.tema-copertina-grande .testa .avatar { border-radius: 50%; font-size: 84px;
 @container (min-width: 761px) { body.ospite .tl .tr .cuore { display: grid !important; visibility: hidden; } }
 /* la colonna Aggiunto (vuota per chi ascolta) non lascia più un buco tra Tonalità e durata */
 @container (min-width: 1001px) {
-  body.ospite .tr, body.ospite .tl-testa { grid-template-columns: 16px minmax(0, 4fr) 120px 44px 80px 24px 60px 28px; }
+  body.ospite .tr, body.ospite .tl-testa { grid-template-columns: 16px minmax(0, 4fr) 124px 44px 80px 24px 60px 28px; }
   body.ospite .tr .nasc2, body.ospite .tl-testa .nasc2 { display: none; }
 }
 /* versione sempre allineata a destra della sua colonna, con lo stato (DEMO, MIX...) alla sua sinistra; intestazione visibile */
@@ -1260,3 +1273,7 @@ body.ospite .azioni .imp-ascolto { margin-left: 1px; }  /* l'icona a filo coi ti
 @media (max-width: 760px) { #barra .logo { font-size: 21px; } }
 /* app per Mac (20/12, Matteo): il logo finiva sotto i tre pallini rosso/giallo/verde della finestra: lo spostiamo a destra */
 html.mac-app #barra .barra-sx { padding-left: 72px; }
+/* finestra stretta sul computer (21/12): il logo tiene il suo posto e si stringe la ricerca, prima la casetta copriva il nome */
+@media (min-width: 761px) and (max-width: 960px) {
+  body:not(.fuori):not(.ospite) #barra { grid-template-columns: max-content minmax(0, 520px) max-content; justify-content: space-between; gap: 16px; }
+}

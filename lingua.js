@@ -71,6 +71,8 @@ const Lingua = (() => {
     'o trascina qui una cartella di bounce': 'or drop a folder of bounces here',
     'Trascina una cartella di bounce per creare il primo progetto: i file vanno nel tuo Dropbox, in Applicazioni/Bounces Studio.':
       'Drop a folder of bounces to create your first project: the files go to your Dropbox, in Apps/Bounces Studio.',
+    'Conferma la cartella': 'Confirm the folder', 'Scegli cartella': 'Choose folder',
+    'Il Mac fa leggere a InPlace una cartella solo se la scegli tu: premi il tasto e seleziona': 'Your Mac lets InPlace read a folder only if you choose it: press the button and select',
     'Trascina qui file audio o una cartella per aggiungere brani. Sopra un brano diventa una nuova versione.':
       'Drop audio files or a folder here to add tracks. Dropped on a track, it becomes a new version.',
     // home
@@ -179,6 +181,7 @@ const Lingua = (() => {
     'PDF dei credits scaricato': 'Credits PDF downloaded', 'Non è un file audio': 'Not an audio file', 'Audio caricato': 'Audio uploaded',
     'Nuova versione caricata': 'New version uploaded', 'Scegli un’immagine (jpg, png, webp)': 'Choose an image (jpg, png, webp)',
     'Non riesco ad aprire questa immagine': 'Can’t open this image', 'Foto salvata': 'Photo saved', 'Foto tolta': 'Photo removed',
+    'Questa versione dell’app non riesce a salvare i file: aggiornala o usa InPlace dal browser': 'This version of the app can’t save files: update it or use InPlace in the browser',
     'Questo telefono non riesce a salvare i file da qui': 'This phone can’t save files from here', 'Non riesco a scaricare': 'Can’t download',
     'Brano pronto': 'Track ready', 'Inediti non risponde: avvialo sul Mac': 'Inediti isn’t responding: start it on the Mac',
     'Da Inediti è già tutto qui': 'Everything from Inediti is already here', 'Importo da Inediti': 'Importing from Inediti',
