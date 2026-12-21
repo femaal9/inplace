@@ -2502,6 +2502,20 @@ async function condividi(pid) {
   try { finestraLink(await attivaCondivisione(pid)); await ricarica() } catch (e) { sbaglio(e) }
   r.fine()
 }
+// copia negli appunti dentro il clic: nell'app (iPhone e Mac) lo fa il guscio con gli appunti del sistema; nei browser
+// execCommand su un campo nascosto, che funziona anche dove navigator.clipboard non scrive davvero
+function copiaTesto(testo) {
+  if (!testo) return false
+  if (IN_APP) { allApp({ tipo: 'copia', testo }) }
+  const c = document.createElement('textarea')
+  c.value = testo; c.setAttribute('readonly', ''); c.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none'
+  document.body.append(c); c.select(); c.setSelectionRange(0, testo.length)
+  let ok = false
+  try { ok = document.execCommand('copy') } catch {}
+  c.remove()
+  return ok
+}
+
 function finestraLink(link, tipo = 'progetto') {
   chiudiMenu()
   const m = document.createElement('div')
@@ -2836,6 +2850,10 @@ document.addEventListener('click', async e => {
         avviso('Condivisione interrotta')
         return ricarica()
       case 'copia-link':
+        // 21/12, Matteo: nell'app per Mac "Copia link" non metteva niente negli appunti (navigator.clipboard nella
+        // WKWebView dice ok ma non scrive). Ora: copia vera dal campo, subito dentro il clic, e nell'app anche dagli appunti
+        // del sistema (messaggio "copia"); navigator.clipboard resta per i browser
+        if (copiaTesto(linkInMenu)) { avviso('Link copiato'); return }
         try { await navigator.clipboard.writeText(linkInMenu); avviso('Link copiato') }
         catch { finestraLink(linkInMenu); avviso('Selezionalo e copialo a mano (Cmd+C)', true) }
         return
