@@ -119,8 +119,7 @@ textarea.campo:hover { background: var(--hover2); }
 #lato .chips { padding: 6px 16px 10px; }
 #lib-lista { flex: 1; overflow-y: auto; padding: 0 8px 8px; }
 .voce { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 6px; min-width: 0; }
-.voce:hover { background: var(--hover); }
-.voce.attiva { background: var(--hover2); }
+.voce.attiva { box-shadow: inset 3px 0 0 var(--acc); border-radius: 0; }  /* 21/12: tacca al posto del grigio */
 .voce .cover { width: 48px; height: 48px; border-radius: 4px; flex: none; }
 .voce .avatar { width: 48px; height: 48px; font-size: 17px; }
 .voce .vt { min-width: 0; display: flex; flex-direction: column; }
@@ -227,8 +226,7 @@ h1.titolo-grande { margin-left: 0; padding: 4px 0; overflow: hidden; text-overfl
 .tl-testa svg { width: 15px; height: 15px; margin-left: auto; }
 .tl-testa > span:first-child { text-align: right; }
 .tr { height: 56px; border-radius: 4px; color: var(--tenue); font-size: 14px; position: relative; user-select: none; }
-.tr:hover { background: color-mix(in srgb, var(--testo) 10%, transparent); }
-.tr.scelta { background: color-mix(in srgb, var(--testo) 12%, transparent); }  /* 12/12: con .3 BPM e tonalità non si leggevano */
+/* 21/12, Matteo: niente grigio sulle righe delle liste, né al passaggio del mouse né sul brano in ascolto (resta la tacca) */
 .tr .n { position: relative; display: grid; place-items: center; justify-items: end; height: 100%; }
 .tr .n i { font-style: normal; font-variant-numeric: tabular-nums; }
 .tr .n button { position: absolute; inset: 0; display: none; place-items: center; justify-items: end; color: var(--testo); }
@@ -336,7 +334,6 @@ body.trascina-file .zona-file, body.trascina-file .vuoto { border-color: var(--v
 .pn-meta + .btn { margin-top: 12px; }
 .versioni { display: flex; flex-direction: column; gap: 2px; margin: 0 -8px; }
 .ver-riga { display: grid; grid-template-columns: 28px 64px minmax(0, 1fr) auto auto auto; gap: 6px; align-items: center; padding: 4px 8px; border-radius: 6px; }
-.ver-riga:hover { background: color-mix(in srgb, var(--testo) 7%, transparent); }
 .ver-riga .campo { font-weight: 700; padding: 2px 4px; }
 .ver-riga .muted { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ver-riga.in-ascolto .campo { color: var(--verde); }
@@ -702,10 +699,7 @@ body.ospite .tr .ver { gap: 8px; color: var(--tenue); font-size: 13px; font-vari
   body.schermo-aperto #player, body.schermo-aperto #schede { visibility: hidden; }
 
   /* tocco: niente sfondi "hover" che restano accesi */
-  .tr:hover { background: none; }
-  .tr.scelta { background: color-mix(in srgb, var(--testo) 12%, transparent); }
   .card:hover { background: none; }
-  .voce:hover { background: none; }
   .tr:active, .voce:active, .card:active, .scorciatoia:active { opacity: .7; }
 
   /* pagine: margini e titoli da telefono */
@@ -806,7 +800,6 @@ body.ospite .tr .ver { gap: 8px; color: var(--tenue); font-size: 13px; font-vari
 @keyframes arriva { 50% { opacity: .35; } }
 /* senza rete: i brani non scaricati restano in lista ma spenti; in alto la barra "Offline" */
 .tr.spento { opacity: .4; }
-.tr.spento:hover { background: transparent; }
 body.senza-rete .logo::after { content: "OFFLINE"; margin-left: 10px; font-size: 10px; font-weight: 800; letter-spacing: .08em; color: var(--riq); background: var(--tenue); border-radius: 10px; padding: 2px 8px; vertical-align: 3px; }
 /* impostazioni */
 .modale.impostazioni { max-width: 440px; }
@@ -863,7 +856,6 @@ body.ospite.con-commenti #player.vuoto-pl #pl-commenta { display: none; }
 /* progetti in lista con l'avanzamento (12/12) */
 .prog-lista { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
 .prog-riga { display: grid; grid-template-columns: 52px minmax(0,1fr) auto 40px; align-items: center; gap: 14px; padding: 8px; border-radius: 10px; color: inherit; text-decoration: none; }
-.prog-riga:hover { background: color-mix(in srgb, var(--testo) 6%, transparent); }
 .prog-riga .cover { width: 52px; height: 52px; border-radius: 10px; position: relative; display: grid; place-items: center; }
 .prog-riga.nuova .cover { background: var(--linea); color: var(--tenue); }
 .prog-riga.nuova .cover svg { width: 22px; height: 22px; }
@@ -890,8 +882,8 @@ body:not(.ospite) .testa .tipo { display: none; }
 }
 
 /* brano in ascolto (12/12): sfondo appena accennato e tacca a sinistra nel colore scelto, così si vede anche col bianco */
-.tr.ora { background: color-mix(in srgb, var(--acc) 7%, transparent); box-shadow: inset 3px 0 0 var(--acc); }
-.tr.ora.scelta { background: color-mix(in srgb, var(--acc) 12%, transparent); }
+/* 21/12: via anche lo sfondo, resta la tacca */
+.tr.ora { box-shadow: inset 3px 0 0 var(--acc); border-radius: 0; }
 
 /* 12/12 (Matteo): niente più tre riquadri arrotondati su nero (tipico Spotify): una superficie sola divisa da linee sottili */
 @media (min-width: 761px) {
@@ -1018,8 +1010,6 @@ h1.saluto + .filtri-riga { margin: 0 0 16px; }  /* home classica: in fila col sa
 }
 /* QA telefono 2 (12/12, Matteo) */
 @media (max-width: 760px) {
-  /* niente riquadro grigio quando si tocca o si sceglie una riga: resta solo la tacca del brano in play */
-  .tr.scelta, .tr.ora, .tr.ora.scelta { background: transparent; }
   /* i menu che salgono dal basso si scorrono fino in fondo, senza trascinare la pagina dietro */
   .menu.foglio, .menu.finestra { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
   .modale { max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overscroll-behavior: contain; }
@@ -1030,7 +1020,7 @@ h1.saluto + .filtri-riga { margin: 0 0 16px; }  /* home classica: in fila col sa
 }
 /* col dito non c'è il passaggio del mouse: niente sfondi grigi che restano accesi dopo il tocco */
 @media (hover: none) {
-  .tr:hover, .prog-riga:hover, .voce:hover, .ver-riga:hover, .commento:hover, .scelta-prog:hover, .menu button:hover, .tondo-ic:hover, .tr .ver-num:hover, .tr .matita:hover { background: transparent; }
+  .commento:hover, .scelta-prog:hover, .menu button:hover, .tondo-ic:hover, .tr .ver-num:hover, .tr .matita:hover { background: transparent; }
 }
 /* telefono, pagina del progetto (QA 12/12): stella e ⋯ più facili da toccare, tasti sotto la copertina più grandi, niente maniglia sulle note */
 @media (max-width: 760px) {
@@ -1105,7 +1095,6 @@ body.tema-copertina-grande .testa .avatar { border-radius: 50%; font-size: 84px;
 .h-lista { display: flex; flex-direction: column; }
 .h-riga { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 6px 8px; margin: 0 -8px; border-radius: 10px; cursor: pointer; }
 .h-riga:has(.h-n) { grid-template-columns: 18px 48px minmax(0, 1fr) auto; }
-@media (hover: hover) { .h-riga:hover { background: color-mix(in srgb, var(--testo) 6%, transparent); } }
 .h-riga .cover, .h-riga .avatar { width: 48px; height: 48px; border-radius: 8px; }
 .h-riga .avatar { border-radius: 50%; font-size: 17px; line-height: 1; padding-bottom: .05em; box-sizing: border-box; }
 .h-n { font-size: 15px; font-weight: 700; color: var(--tenue); text-align: center; font-variant-numeric: tabular-nums; }
