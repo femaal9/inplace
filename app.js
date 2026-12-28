@@ -452,6 +452,7 @@ async function mostra() {
   document.body.classList.toggle('ospite', vista === 'ascolta')
   document.body.classList.toggle('ospite-collegato', vista === 'ascolta' && Dbx.collegato())  // QA 12/12: schede in basso anche qui
   if (vista === 'ascolta') {
+    Tutorial.togli()  // link aperto mentre c'era il tutorial: prima il link
     // link d'ascolto: niente account, la "libreria" è il progetto condiviso
     if (!S.ospite || S.ospite.chiave !== arg) {
       let d
@@ -473,7 +474,14 @@ async function mostra() {
     }
   } else {
     if (S.ospite) { S.ospite = null; S.lib = null; A.pause(); S.coda = []; S.i = -1 }
-    if (!Dbx.collegato()) return Ascolto.attivo() ? pagAscoltatore() : benvenuto()
+    // tutorial solo al primo avvio vero: chi usa già l'app non lo vede (28/12)
+    if (Dbx.collegato() || Ascolto.attivo()) Tutorial.segna()
+    if (!Dbx.collegato()) {
+      if (Ascolto.attivo()) return pagAscoltatore()
+      benvenuto()
+      if (!Tutorial.visto()) Tutorial.apri()
+      return
+    }
     mostraAccount()
   }
   document.body.classList.remove('fuori')
@@ -497,7 +505,8 @@ function benvenuto(msg = '') {
     ${Lingua.scelta().replace('imp-scelta', 'imp-scelta lingua-benvenuto')}
     <button class="btn pieno grande" data-az="entra">Collega Dropbox</button>
     <div class="solo-ascolto"><button class="btn grande" data-az="solo-ascolto">Entra solo per ascoltare</button>
-      <small>Scrivi per altri artisti o ti mandano dei provini? Tieni qui i link d’ascolto che ricevi: niente Dropbox, niente account.</small></div></div>`
+      <small>Scrivi per altri artisti o ti mandano dei provini? Tieni qui i link d’ascolto che ricevi: niente Dropbox, niente account.</small></div>
+    <button class="come-funziona" data-az="tutorial">Come funziona</button></div>`
 }
 
 // MODALITÀ SOLO ASCOLTO (15/12, Matteo): per autori e artisti che non producono. Niente Dropbox: si incollano i link
@@ -2035,7 +2044,7 @@ function menuBrano(x, y, bid) {
     { testo: 'Elimina brano', az: 'm-elimina', pericolo: true },
   ], { bid })
 }
-const OSPITE_PUO = new Set(['suona', 'chiudi-menu', 'entra', 'scarica-o', 'scarica-tutti', 'salva-file', 'aggiungi-condiviso', 'togli-condiviso', 'salva-ascolto', 'solo-ascolto', 'esci-ascolto', 'ordine-ospite', 'ordina-ospite'])  // aggiungi-condiviso: solo con Dropbox collegato (controllato dentro)
+const OSPITE_PUO = new Set(['suona', 'chiudi-menu', 'entra', 'scarica-o', 'scarica-tutti', 'salva-file', 'aggiungi-condiviso', 'togli-condiviso', 'salva-ascolto', 'solo-ascolto', 'esci-ascolto', 'tutorial', 'ordine-ospite', 'ordina-ospite'])  // aggiungi-condiviso: solo con Dropbox collegato (controllato dentro)
 document.addEventListener('contextmenu', e => {
   if (S.ospite) return e.preventDefault()  // niente "Salva audio con nome" dal tasto destro
   const r = e.target.closest('.tr')
@@ -2981,6 +2990,7 @@ document.addEventListener('click', async e => {
     if (inMenu) chiudiMenu()
     switch (az) {
       case 'entra': return Dbx.entra()
+      case 'tutorial': return Tutorial.apri()
       case 'solo-ascolto': Ascolto.entra(); if (rotta().vista) { location.hash = '#/'; return } return mostra()
       case 'salva-ascolto': Ascolto.entra(); return aggiungiCondiviso()
       case 'esci-ascolto':
@@ -3751,10 +3761,12 @@ function impostazioniAscolto() {
       <div class="imp-tasti"><button class="btn" data-entra-dbx>Collega Dropbox</button></div></div>`}
     ${ascolto ? `<div class="imp"><b>Modalità ascolto</b><small>I link d’ascolto che aggiungi restano su questo dispositivo.</small>
       <div class="imp-tasti"><button class="btn" data-esci-ascolto>Esci</button></div></div>` : ''}
+    ${collegato ? '' : '<div class="imp"><b>Tutorial</b><div class="imp-tasti"><button class="btn" data-tutorial>Rivedi il tutorial</button></div></div>'}
     <div class="imp"><b>Supporto e privacy</b><small><a href="supporto.html" target="_blank" rel="noopener">Supporto</a> · <a href="privacy.html" target="_blank" rel="noopener">Privacy e segnalazioni</a></small></div>
     <div class="fondo-modale"><button class="btn pieno" data-ok>Fatto</button></div></div>`
   document.body.append(fondo)
   fondo.addEventListener('click', e => {
+    if (e.target.closest('[data-tutorial]')) { fondo.remove(); return Tutorial.apri('ascolta') }
     if (e.target.closest('[data-entra-dbx]')) { fondo.remove(); return Dbx.entra() }
     if (e.target.closest('[data-esci-ascolto]')) {
       if (Ascolto.lista().length && !confirm('Uscire dalla modalità ascolto? I link salvati su questo dispositivo spariscono.')) return
@@ -3820,6 +3832,7 @@ async function impostazioni() {
       <div class="imp"><b>Dropbox</b><small>Collegato${memo.get('bounces-nome') ? ' come ' + esc(memo.get('bounces-nome')) : ''}. I file restano nel tuo Dropbox, in Applicazioni/Bounces Studio.</small>
         ${spazioHtml()}
         <button class="btn" data-esci>Scollega Dropbox</button></div>
+      <div class="imp"><b>Tutorial</b><button class="btn" data-tutorial>Rivedi il tutorial</button></div>
       <div class="imp"><b>Supporto, privacy e licenze</b><small><a href="supporto.html" target="_blank" rel="noopener">Supporto</a> · <a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="LICENSES/README.txt" target="_blank" rel="noopener">Licenze open source</a> (lamejs, LGPL-3.0)</small></div>
       <div class="fondo-modale"><button class="btn pieno" data-ok>Fatto</button></div></div>`
   }
@@ -3829,6 +3842,7 @@ async function impostazioni() {
   if (!Archivio.senzaRete) leggiSpazioDbx().then(() => { if (fondo.isConnected) disegna() })
   else if (!spazioDbx) spazioDbx = 'errore'
   fondo.addEventListener('click', async e => {
+    if (e.target.closest('[data-tutorial]')) { fondo.remove(); return Tutorial.apri('carica') }
     const b = e.target.closest('[data-imp]')
     if (b) {
       Imp.set(b.dataset.imp, b.dataset.val)

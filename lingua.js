@@ -15,6 +15,8 @@ const Lingua = (() => {
     if (giaUsata) { lingua = 'it'; scrivi(CHIAVE, 'it') }
     else if (/^#\/ascolta\//.test(location.hash)) lingua = /^it\b/i.test(navigator.language || '') ? 'it' : 'en'
     else lingua = 'en'
+    // si salva subito (28/12): se no, collegato Dropbox o entrati per ascoltare, alla riapertura passava da sola in italiano
+    scrivi(CHIAVE, lingua)
   }
   let en = lingua === 'en'  // può cambiare senza ricaricare la pagina (15/12 notte)
   document.documentElement.lang = lingua
@@ -55,6 +57,44 @@ const Lingua = (() => {
       'Paste a listening link you received above, or open it with InPlace: you’ll find it here every time, always updated with the new versions.',
     'I link restano su questo dispositivo.': 'Links are saved on this device only.',
     'Produci? Collega Dropbox': 'Producer? Connect Dropbox',
+    // tutorial al primo avvio (28/12)
+    'Come funziona': 'How it works',
+    'Rivedi il tutorial': 'Watch the tutorial again',
+    'Salta': 'Skip',
+    'Avanti': 'Next',
+    'Inizia ad ascoltare': 'Start listening',
+    'Cosa ci fai con InPlace?': 'What will you use InPlace for?',
+    'Carico i miei brani': 'Uploading my tracks',
+    'Produci o scrivi e vuoi bounce e versioni in ordine': 'You produce or write, and want your bounces and versions in order',
+    'Ascolto e basta': 'Just listening',
+    'Ti mandano provini da sentire e commentare': 'People send you demos to hear and comment on',
+    'I file restano tuoi': 'Your files stay yours',
+    'InPlace crea una cartella nel tuo Dropbox e vede solo quella. Basta un account gratuito.': 'InPlace creates one folder in your Dropbox and only sees that one. A free account is enough.',
+    'Il tuo Dropbox': 'Your Dropbox',
+    'Documenti': 'Documents',
+    'Foto': 'Photos',
+    'non la vede': 'can’t see it',
+    'Carica i tuoi bounce': 'Upload your bounces',
+    'Premi “Carica bounce” e scegli i file. Se il nome dice artista, titolo e versione, la scheda si compila da sola.': 'Press “Upload bounces” and pick your files. If the name has artist, title and version, the details fill themselves in.',
+    'Le versioni stanno insieme': 'Versions stay together',
+    'Ogni brano ha un solo titolo, con sotto V1, V2, V3. Quella attiva è quella che sente chi apre il tuo link.': 'Each track has one title, with V1, V2, V3 under it. The active one is what people hear when they open your link.',
+    'Commenta al minuto': 'Time-stamped comments',
+    'Mentre ascolti, scrivi cosa cambiare: resta segnato il punto. Toccalo e il brano riparte da lì.': 'Write what to change while you listen: the time is saved with it. Tap it and the track plays from there.',
+    'Voce un po’ più alta qui': 'Vocals a bit louder here',
+    'Manda un link': 'Send a link',
+    'Nel progetto premi ⋯ e “Condividi link d’ascolto”. Chi lo apre ascolta e commenta senza account.': 'In a project press ⋯ and “Share listening link”. Whoever opens it can listen and comment, no account needed.',
+    'Il ritornello è perfetto': 'The chorus is perfect',
+    'Credits pronti': 'Credits, ready to go',
+    'Con la matita segni chi ha scritto, suonato, prodotto e mixato. Poi esporti il PDF per la distribuzione.': 'Use the pencil to add who wrote, played, produced and mixed it. Then export the PDF for your distributor.',
+    'Anche senza rete': 'Offline too',
+    'Nella pagina di un progetto tocca la freccia nel cerchio: i brani si scaricano e li ascolti offline.': 'On a project’s page tap the arrow in the circle: the tracks download and you can play them offline.',
+    'Incolla il link': 'Paste the link',
+    'Incolla il link d’ascolto che ti hanno mandato: il progetto resta nei tuoi ascolti, su questo dispositivo.': 'Paste the listening link you were sent: the project stays in your listening links, on this device.',
+    'Di’ la tua': 'Have your say',
+    'Mentre ascolti tocca il fumetto e scrivi. Chi ti ha mandato il link vede il commento e il punto del brano.': 'Tap the speech bubble while you listen and write. Whoever sent the link sees your comment and the moment it refers to.',
+    'Sempre l’ultima versione': 'Always the latest version',
+    'Il link non cambia mai: quando il brano viene aggiornato, riaprilo e senti la versione nuova.': 'The link never changes: when a track is updated, open it again and you’ll hear the new version.',
+    'Tutorial': 'Tutorial',
     // libreria
     'Progetto': 'Project', 'Autore': 'Writer', 'Condiviso con te': 'Shared with you', 'Condiviso': 'Shared', 'Scaricabile': 'Downloadable', 'Cartella': 'Folder',
     'Qui finiscono i progetti che altri produttori ti condividono: apri il loro link d’ascolto con InPlace.':

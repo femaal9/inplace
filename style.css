@@ -1266,3 +1266,113 @@ html.mac-app #barra .barra-sx { padding-left: 72px; }
 @media (min-width: 761px) and (max-width: 960px) {
   body:not(.fuori):not(.ospite) #barra { grid-template-columns: max-content minmax(0, 520px) max-content; justify-content: space-between; gap: 16px; }
 }
+
+/* TUTORIAL al primo avvio (28/12, tutorial.js): scelta iniziale e pagine a scorrimento con una demo animata ciascuna */
+#tutorial { position: fixed; inset: 0; z-index: 90; background: var(--nero); display: flex; flex-direction: column;
+  padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 20px); }
+.tu-alto { flex: none; display: flex; justify-content: space-between; align-items: center; height: 52px; padding: 0 16px; }
+.tu-alto button { min-width: 44px; height: 44px; color: var(--tenue); font-size: 16px; display: flex; align-items: center; }
+.tu-alto button:last-child { justify-content: flex-end; }
+.tu-alto button svg { width: 24px; height: 24px; margin-left: -4px; }
+html.mac-app .tu-alto { padding-left: 88px; }
+.tu-scelta { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; padding: 0 16px 32px; text-align: center; }
+.tu-scelta .logo-grande { font-size: 40px; margin-bottom: 28px; }
+.tu-scelta h2, .tu-testo h2 { font-family: var(--font-titoli); font-weight: 700; font-size: 25px; line-height: 1.2; letter-spacing: -0.02em; margin: 0; }
+.tu-scelta h2 { margin-bottom: 24px; }
+.tu-via { width: 100%; max-width: 380px; display: flex; align-items: center; gap: 14px; padding: 16px; margin-bottom: 12px; border-radius: 16px; background: var(--hover); text-align: left; }
+.tu-via:hover { background: var(--hover2); }
+.tu-via i { flex: none; width: 44px; height: 44px; border-radius: 12px; background: var(--testo); color: var(--riq); display: grid; place-items: center; }
+.tu-via i svg { width: 22px; height: 22px; }
+.tu-via b { display: block; font-size: 16px; }
+.tu-via small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--tenue); }
+.tu-lingua { justify-content: center; margin-top: 16px; }
+.tu-pagine { flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: contain; }
+.tu-pagine::-webkit-scrollbar { display: none; }
+.tu-pagina { flex: 0 0 100%; min-width: 0; scroll-snap-align: center; scroll-snap-stop: always; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; align-items: center; justify-content: safe center; padding: 0 16px; }
+.tu-testo { width: 100%; max-width: 360px; min-height: 128px; margin-top: 28px; text-align: center; }
+.tu-testo p { text-wrap: balance; margin: 10px 0 0; font-size: 16px; line-height: 1.45; color: var(--tenue); }
+.tu-punti { flex: none; display: flex; justify-content: center; gap: 8px; margin: 12px 0 16px; }
+.tu-punti i { width: 7px; height: 7px; border-radius: 4px; background: var(--hover2); transition: width .2s, background .2s; }
+.tu-punti i.on { width: 20px; background: var(--testo); }
+#tutorial .tu-avanti { flex: none; align-self: center; justify-content: center; width: calc(100% - 32px); max-width: 360px; margin: 0; }
+/* demo: un pezzo di app, 280×290 */
+.tu-demo { flex: none; position: relative; width: 280px; height: 290px; padding: 16px; border-radius: 20px; background: var(--riq); border: 1px solid var(--linea); overflow: hidden; font-size: 13px; line-height: 18px; user-select: none; -webkit-user-select: none; }
+.tu-demo b { font-weight: 600; }
+.tu-demo small { font-size: 11px; line-height: 14px; color: var(--tenue); }
+.tu-demo .stato { flex: none; margin: 0; }
+.tu-etichetta { font-weight: 700; font-size: 15px; height: 20px; margin-bottom: 12px; }
+.tu-cover { flex: none; width: 28px; height: 28px; border-radius: 7px; background: linear-gradient(135deg, #7ac6fa, #b39df9); }
+.tu-cover.due { background: linear-gradient(135deg, #f8d45d, #ed749a); }
+.tu-riga { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: 10px; }
+.tu-riga > b { flex: 1; min-width: 0; }
+.tu-riga > svg { width: 18px; height: 18px; }
+.tu-riga.spenta { opacity: .45; }
+.tu-mia { background: var(--hover2); margin-top: 4px; }
+.tu-mia small { color: var(--testo); font-weight: 600; }
+.tu-dentro { padding-left: 28px; margin-top: 4px; }
+.tu-file { height: 36px; line-height: 36px; padding: 0 12px; border-radius: 10px; background: var(--hover2); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.tu-campi { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+.tu-campi > div { height: 64px; padding: 10px 12px; border-radius: 10px; background: var(--hover); }
+.tu-campi small, .tu-campi b { display: block; }
+.tu-campi small { margin-bottom: 6px; }
+.tu-campi > div > span { display: flex; }
+.tu-tasto { position: absolute; left: 16px; right: 16px; bottom: 16px; height: 40px; line-height: 40px; border-radius: 20px; background: var(--testo); color: var(--riq); text-align: center; font-weight: 700; }
+.tu-brano { display: flex; align-items: center; gap: 12px; height: 44px; }
+.tu-brano .tu-cover { width: 44px; height: 44px; border-radius: 10px; }
+.tu-brano b, .tu-brano small { display: block; }
+.tu-brano b { font-size: 16px; font-weight: 700; line-height: 20px; }
+.tu-brano small { margin-top: 2px; }
+.tu-carta { border-radius: 12px; background: var(--hover); padding: 12px; }
+.tu-carta-t { display: flex; align-items: center; justify-content: space-between; height: 26px; margin-bottom: 6px; }
+.tu-carta-t > b { font-size: 14px; }
+.tu-chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 13px; border: 1px solid color-mix(in srgb, var(--testo) 40%, var(--riq)); font-size: 11px; font-weight: 600; }
+.tu-chip svg { width: 11px; height: 11px; }
+.tu-versioni, .tu-crediti { margin-top: 16px; }
+.tu-ver { display: flex; align-items: center; gap: 10px; height: 44px; }
+.tu-ver > b { width: 24px; }
+.tu-attiva { margin-left: auto; height: 20px; line-height: 20px; padding: 0 8px; border-radius: 10px; background: var(--testo); color: var(--riq); font-size: 11px; font-weight: 700; }
+.tu-crediti > div:not(.tu-carta-t) { height: 46px; padding-top: 6px; }
+.tu-crediti > div:not(.tu-carta-t) > * { display: block; }
+.tu-onda { position: relative; display: flex; align-items: center; justify-content: space-between; height: 88px; margin-top: 20px; }
+.tu-onda i { width: 3px; border-radius: 2px; background: var(--spento); }
+.tu-onda i.fatto { background: var(--testo); }
+.tu-onda b { position: absolute; left: calc(41% - 6px); top: -1px; width: 12px; height: 12px; border-radius: 50%; background: #f8d45d; }
+.tu-tempi { display: flex; justify-content: space-between; font-size: 11px; line-height: 14px; color: var(--tenue); font-variant-numeric: tabular-nums; }
+.tu-commento { display: flex; align-items: baseline; gap: 10px; margin-top: 16px; }
+.tu-commento em { flex: none; font-style: normal; font-weight: 700; font-size: 12px; font-variant-numeric: tabular-nums; color: #f8d45d; }
+.tu-commento b { display: block; }
+.tu-menu { padding: 4px; }
+.tu-menu div { height: 34px; line-height: 34px; padding: 0 10px; border-radius: 8px; color: var(--tenue); }
+.tu-menu .scelta { background: var(--hover2); color: var(--testo); font-weight: 600; }
+.tu-bolla { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: var(--hover2); }
+.tu-bolla .tu-cover { width: 36px; height: 36px; }
+.tu-bolla b, .tu-bolla small { display: block; }
+.tu-menu ~ .tu-commento { margin-top: 12px; }
+.tu-azioni { display: flex; align-items: center; gap: 18px; height: 40px; margin: 14px 0 12px; color: var(--tenue); }
+.tu-azioni > svg, .tu-off svg { width: 22px; height: 22px; }
+.tu-off { position: relative; }
+.tu-off > span { position: absolute; inset: 0; color: var(--testo); background: var(--riq); }
+.tu-play { margin-left: auto; width: 40px; height: 40px; border-radius: 12px; background: var(--testo); color: var(--riq); display: grid; place-items: center; }
+.tu-traccia { padding: 0; height: 44px; border-top: 1px solid var(--linea); border-radius: 0; }
+.tu-brano + .tu-traccia { margin-top: 16px; }
+.tu-traccia > span { display: inline-flex; align-items: center; gap: 8px; color: var(--tenue); font-size: 12px; }
+.tu-traccia > span > svg { color: var(--testo); }
+.tu-cambia { position: relative; }
+.tu-cambia > span { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; white-space: nowrap; }
+.tu-cambia > span + span { position: absolute; right: 0; top: 0; bottom: 0; padding-left: 48px; background: var(--riq); }
+.tu-incolla { display: flex; align-items: center; gap: 8px; height: 40px; }
+.tu-incolla > span { flex: 1; min-width: 0; height: 40px; line-height: 40px; padding: 0 10px; border-radius: 10px; background: var(--hover2); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tu-incolla > b { flex: none; height: 40px; line-height: 40px; padding: 0 14px; border-radius: 20px; background: var(--testo); color: var(--riq); font-weight: 700; }
+.tu-dito { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: rgba(255, 255, 255, .45); box-shadow: 0 0 0 1px rgba(0, 0, 0, .25); opacity: 0; pointer-events: none; }
+/* entrano quando la pagina è in vista (.vivo); prima restano nascosti */
+.tu-a { opacity: 0; }
+.vivo .tu-a { animation: tu-entra .4s var(--t) ease-out both; }
+.vivo .tu-a.tu-pop { animation-name: tu-pop; }
+.vivo .tu-dito { animation: tu-tocca .7s var(--t) ease-out both; }
+@keyframes tu-entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes tu-pop { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: none; } }
+@keyframes tu-tocca { 0% { opacity: 0; transform: scale(1.5); } 40% { opacity: 1; transform: scale(1); } 60% { opacity: 1; transform: scale(.85); } 100% { opacity: 0; transform: scale(1.3); } }
+@media (prefers-reduced-motion: reduce) { .tu-a, .vivo .tu-a { opacity: 1; animation: none; } .tu-dito { display: none; } .tu-punti i { transition: none; } }
+.benvenuto .come-funziona { margin-top: 22px; min-height: 44px; font-size: 14px; color: var(--tenue); text-decoration: underline; }
+/* schermi bassi (iPhone SE): demo un po' più piccola, così il testo ci sta senza scorrere */
+@media (max-height: 640px) { .tu-demo { zoom: .85; } .tu-testo { margin-top: 18px; } #tutorial { padding-bottom: calc(env(safe-area-inset-bottom) + 14px); } }
