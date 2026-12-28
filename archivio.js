@@ -543,7 +543,7 @@ const ROTTE = {
     Archivio.cambia(l => {
       const v = l.versioni.find(x => x.id === n)
       if (!v) return
-      for (const k of ['etichetta', 'stato', 'bpm', 'tonalita', 'bpm_auto', 'tonalita_auto', 'picchi', 'durata']) if (k in d) v[k] = vuotoNull(d[k])
+      for (const k of ['etichetta', 'stato', 'bpm', 'tonalita', 'bpm_auto', 'tonalita_auto', 'picchi', 'durata', 'analisi']) if (k in d) v[k] = vuotoNull(d[k])
       if (['etichetta', 'stato', 'bpm', 'tonalita'].some(k => k in d)) tocca(l, b.progetto_id)
     })
   },

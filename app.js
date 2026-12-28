@@ -1046,6 +1046,7 @@ async function apriBrano(bid, forza = false) {
   } catch (e) { return sbaglio(e) }
   ridisegna()
   $('#pannello').scrollTop = 0
+  ricalcola(b.versione_id)
 }
 
 function pannello() {
@@ -1415,6 +1416,7 @@ async function vai(i) {
   Avvio.ferma()
   segnaAscolto(c.pid)
   Conta.nuovo(c)
+  ricalcola(c.vid)
   S.dett = null
   // a schermo bloccato si resta sullo stesso <audio>: iOS non fa partire quello nuovo e perde i comandi
   const giaPronto = document.hidden || IOS ? null : pronti.get(c.vid), salto = S.saltaDopo
@@ -2049,7 +2051,13 @@ const attese = new Map()
 let nAnalisi = 0, filaAnalisi = Promise.resolve()
 lavoratore.onmessage = e => { attese.get(e.data.id)?.(e.data); attese.delete(e.data.id) }
 
-function analizza(prendiDati, vid) {
+// versione del calcolo in analisi.js: se cresce, i brani analizzati con quello vecchio si ricalcolano da soli
+const ANALISI = 2
+const inAnalisi = new Set()
+
+// solo: 'stima' = si riscrivono solo BPM e tonalità automatici (durata e waveform restano quelle di prima)
+function analizza(prendiDati, vid, solo = '') {
+  inAnalisi.add(vid)
   filaAnalisi = filaAnalisi.then(async () => {
     try {
       const ctx = new OfflineAudioContext(1, 1, 22050)  // decodifica già ricampionata a 22 kHz
@@ -2063,11 +2071,40 @@ function analizza(prendiDati, vid) {
       const r = await new Promise(ok => { attese.set(id, ok); lavoratore.postMessage({ id, sr: buf.sampleRate, dati: mono }, [mono.buffer]) })
       if (r.errore) throw new Error(r.errore)
       // in Bounces anche durata e waveform si calcolano qui (non c'è un server)
-      await api('PATCH', `/api/versioni/${vid}`, { bpm_auto: r.bpm, tonalita_auto: r.key, picchi: r.picchi, durata: buf.duration })
+      await api('PATCH', `/api/versioni/${vid}`, solo === 'stima'
+        ? { ...(r.bpm && { bpm_auto: r.bpm }), ...(r.key && { tonalita_auto: r.key }), analisi: ANALISI }
+        : { bpm_auto: r.bpm, tonalita_auto: r.key, picchi: r.picchi, durata: buf.duration, analisi: ANALISI })
       return r
     } catch (e) { console.warn('analisi', vid, e) }
+    finally { inAnalisi.delete(vid) }
   })
   return filaAnalisi
+}
+
+// Brani analizzati col calcolo vecchio (28/12, Matteo): aprendoli o ascoltandoli si ricalcolano da soli, una volta.
+// I valori scritti a mano non si toccano. Il file si riscarica da Dropbox solo dal computer (o da Android in Wi-Fi):
+// iPhone e iPad non dicono se sono in Wi-Fi, lì si usa solo l'audio già nel dispositivo (offline o in memoria).
+const ricontrollati = new Set()
+function daRicalcolare(vid) {
+  if (S.ospite || !Dbx.collegato() || ricontrollati.has(vid) || inAnalisi.has(vid)) return null
+  const v = versione(vid)
+  return v && v.path && (v.analisi || 1) < ANALISI && !(v.bpm && v.tonalita) ? v : null
+}
+function ricalcola(vid) {
+  if (!daRicalcolare(vid)) return
+  // qualche secondo dopo: prima parte l'ascolto, e chi scorre veloce non scarica niente
+  setTimeout(async () => {
+    const v = daRicalcolare(vid), c = S.coda[S.i]
+    const inAscolto = c && c.vid === vid, aperto = S.pann && [S.pann.bid, S.scelta].some(id => (S.perBrano.get(id) || {}).versione_id === vid)
+    if (!v || !(inAscolto || aperto)) return
+    const locale = Off.ha(vid) ? await Off.urlDi(vid) : inAscolto && /^blob:/.test(A.src) ? A.src : null
+    const rete = navigator.connection || {}
+    const puoScaricare = !Archivio.senzaRete && !rete.saveData && (!MOBILE || rete.type === 'wifi' || document.documentElement.classList.contains('mac-app'))
+    if ((!locale && !puoScaricare) || !daRicalcolare(vid)) return
+    ricontrollati.add(vid)
+    const r = await analizza(() => (locale ? fetch(locale) : Dbx.scarica(v.path)).then(x => x.arrayBuffer()), vid, 'stima')
+    if (r) ricarica()
+  }, 5000)
 }
 
 // --- caricamenti ---
