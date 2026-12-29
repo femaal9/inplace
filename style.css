@@ -1378,3 +1378,5 @@ html.mac-app .tu-alto { padding-left: 88px; }
 @media (max-height: 640px) { .tu-demo { zoom: .85; } .tu-testo { margin-top: 18px; } #tutorial { padding-bottom: calc(env(safe-area-inset-bottom) + 14px); } }
 /* prende il fuoco da solo a ogni apertura (Invio va avanti): senza questo il Mac gli disegna attorno il bordo blu */
 .tu-avanti:focus, .tu-avanti:focus-visible { outline: none; }
+/* le due scelte: righe pari, niente parola sola a capo */
+#tutorial .tu-via small { text-wrap: balance; }
