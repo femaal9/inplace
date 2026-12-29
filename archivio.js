@@ -457,6 +457,18 @@ async function revocaLinkVersioni(vids) {
   }, false)
   if (errore) throw errore
 }
+// eliminato un progetto, su Dropbox restava la sua cartella vuota (29/12, Matteo). Si toglie solo se dentro non c'è nessun file,
+// nemmeno nelle sottocartelle: un file messo lì a mano la fa restare. Se qualcosa non riesce la cartella resta, e basta
+async function togliCartelleVuote(percorsi) {
+  const cartelle = new Set(percorsi.filter(Boolean).map(x => '/' + x.split('/')[1]))
+  for (const path of cartelle) {
+    if (path.length < 2 || path.toLowerCase() === '/.bounces') continue
+    try {
+      const r = await Dbx.rpc('files/list_folder', { path, recursive: true })
+      if (!r.has_more && Array.isArray(r.entries) && r.entries.every(e => e['.tag'] === 'folder')) await Dbx.eliminaCerto(path)
+    } catch (e) { if (!/not_found/.test(e.message)) console.warn('cartella vuota', path, e) }
+  }
+}
 // il file di una versione che si elimina: senza file il link non funziona più, quindi basta che riesca una delle due cose
 async function eliminaFile(v) {
   let acceso = false
@@ -508,6 +520,7 @@ const ROTTE = {
     const l = L(), p = trova('progetti', n)
     const bids = new Set(l.brani.filter(b => b.progetto_id === n).map(b => b.id))
     const vids = new Set(l.versioni.filter(v => bids.has(v.brano_id)).map(v => v.id))
+    const percorsi = l.versioni.filter(v => vids.has(v.id)).map(v => v.path)
     if (p.condivisione) await revocaCondivisione(n)
     for (const v of l.versioni) if (vids.has(v.id)) await eliminaFile(v)
     await Dbx.elimina(p.cover)
@@ -517,6 +530,7 @@ const ROTTE = {
       l.brani = l.brani.filter(b => !bids.has(b.id))
       l.progetti = l.progetti.filter(x => x.id !== n)
     })
+    await togliCartelleVuote([cartellaProgetto(p.titolo), p.cover, ...percorsi])
   },
   'DELETE progetti/:id/cover': async n => {
     await Dbx.elimina(trova('progetti', n).cover)
