@@ -1376,3 +1376,5 @@ html.mac-app .tu-alto { padding-left: 88px; }
 .benvenuto .come-funziona { margin-top: 22px; min-height: 44px; font-size: 14px; color: var(--tenue); text-decoration: underline; }
 /* schermi bassi (iPhone SE): demo un po' più piccola, così il testo ci sta senza scorrere */
 @media (max-height: 640px) { .tu-demo { zoom: .85; } .tu-testo { margin-top: 18px; } #tutorial { padding-bottom: calc(env(safe-area-inset-bottom) + 14px); } }
+/* prende il fuoco da solo a ogni apertura (Invio va avanti): senza questo il Mac gli disegna attorno il bordo blu */
+.tu-avanti:focus, .tu-avanti:focus-visible { outline: none; }
