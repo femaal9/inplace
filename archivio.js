@@ -79,7 +79,7 @@ const Dbx = {
   },
 
   async esci() {
-    try { await this.rpc('auth/token/revoke') } catch {}
+    try { await Promise.race([this.rpc('auth/token/revoke'), new Promise(ok => setTimeout(ok, 5000))]) } catch {}
     memo.set('bounces-refresh', null)
     memo.set('bounces-nome', null)
     this.token = null
@@ -170,8 +170,12 @@ const Dbx = {
   },
   // niente cestino: quello che si elimina dall'app è eliminato
   async elimina(path) {
+    try { await this.eliminaCerto(path) } catch (e) { console.warn('elimina', path, e) }
+  },
+  // come elimina, ma se non riesce lo dice (già sparito = riuscito)
+  async eliminaCerto(path) {
     if (!path) return
-    try { await this.rpc('files/delete_v2', { path }) } catch (e) { console.warn('elimina', path, e) }
+    try { await this.rpc('files/delete_v2', { path }) } catch (e) { if (e.stato !== 409 || !/not_found/.test(e.message)) throw e }
   },
 
   // link pubblico (chi ce l'ha ascolta): {url} è quello di Dropbox (serve per revocarlo), {diretto} va dritto al file
@@ -188,7 +192,15 @@ const Dbx = {
   },
   async revoca(url) {
     if (!url) return
-    try { await this.rpc('sharing/revoke_shared_link', { url }) } catch (e) { console.warn('revoca', url, e) }
+    // 29/12, sicurezza: se la revoca non riesce si deve sapere (prima l'errore si perdeva e il link restava attivo)
+    for (let i = 0; ; i++) {
+      try { await this.rpc('sharing/revoke_shared_link', { url }); return }
+      catch (e) {
+        if (/^shared_link_not_found/.test(e.dbx?.error?.['.tag'] || e.message)) return  // già spento
+        if (i >= 2 || !(e.stato === 429 || e.stato >= 500)) throw e
+        await new Promise(ok => setTimeout(ok, Math.min(10, e.dbx?.error?.retry_after || i + 1) * 1000))
+      }
+    }
   },
 
   account() { return this.rpc('users/get_current_account') },
@@ -307,7 +319,7 @@ const Archivio = {
     if (!schede) return
     // i progetti condivisi aggiornano la loro scheda: chi ha il link sente le versioni nuove senza un link nuovo
     clearTimeout(this.timerSchede)
-    this.timerSchede = setTimeout(aggiornaSchede, 2500)
+    this.timerSchede = setTimeout(() => aggiornaSchede().then(pulisciLink), 2500)
   },
 
   async salva() {
@@ -430,8 +442,28 @@ async function rinominaCartella(da, a) {
 }
 
 // link pubblici di versioni e copertina del progetto (per spegnerli quando la condivisione finisce)
+// 29/12: dalla libreria si tolgono solo i link davvero spenti; se qualcuno non riesce, si prova con gli altri e poi si dà l'errore
 async function revocaLinkVersioni(vids) {
-  for (const v of L().versioni) if (vids.has(v.id)) { if (v.link_url) await Dbx.revoca(v.link_url); if (v.link_l_url) await Dbx.revoca(v.link_l_url) }
+  const spenti = new Set()
+  let errore = null
+  for (const v of L().versioni.filter(x => vids.has(x.id))) for (const url of [v.link_url, v.link_l_url]) if (url) {
+    try { await Dbx.revoca(url); spenti.add(url) } catch (e) { errore ||= e; console.warn('revoca', e) }
+  }
+  if (spenti.size) Archivio.cambia(l => {
+    for (const v of l.versioni) {
+      if (spenti.has(v.link_url)) v.link = v.link_url = null
+      if (spenti.has(v.link_l_url)) v.link_l = v.link_l_url = null
+    }
+  }, false)
+  if (errore) throw errore
+}
+// il file di una versione che si elimina: senza file il link non funziona più, quindi basta che riesca una delle due cose
+async function eliminaFile(v) {
+  let acceso = false
+  for (const url of [v.link_url, v.link_l_url]) if (url) { try { await Dbx.revoca(url) } catch { acceso = true } }
+  if (acceso) await Dbx.eliminaCerto(v.path)
+  else await Dbx.elimina(v.path)
+  await Dbx.elimina(v.leggero)
 }
 
 const ROTTE = {
@@ -477,7 +509,7 @@ const ROTTE = {
     const bids = new Set(l.brani.filter(b => b.progetto_id === n).map(b => b.id))
     const vids = new Set(l.versioni.filter(v => bids.has(v.brano_id)).map(v => v.id))
     if (p.condivisione) await revocaCondivisione(n)
-    for (const v of l.versioni) if (vids.has(v.id)) { await Dbx.elimina(v.path); await Dbx.elimina(v.leggero) }
+    for (const v of l.versioni) if (vids.has(v.id)) await eliminaFile(v)
     await Dbx.elimina(p.cover)
     Archivio.cambia(l => {
       l.commenti = l.commenti.filter(m => !vids.has(m.versione_id))
@@ -527,8 +559,7 @@ const ROTTE = {
     const b = trova('brani', n)
     const vs = L().versioni.filter(v => v.brano_id === n)
     const vids = new Set(vs.map(v => v.id))
-    await revocaLinkVersioni(vids)
-    for (const v of vs) { await Dbx.elimina(v.path); await Dbx.elimina(v.leggero) }
+    for (const v of vs) await eliminaFile(v)
     Archivio.cambia(l => {
       l.commenti = l.commenti.filter(m => !vids.has(m.versione_id))
       l.versioni = l.versioni.filter(v => v.brano_id !== n)
@@ -551,9 +582,7 @@ const ROTTE = {
     const v = trova('versioni', n), b = trova('brani', v.brano_id)
     const altre = L().versioni.filter(x => x.brano_id === b.id && x.id !== n).sort((x, y) => y.creato - x.creato)
     if (!altre.length) throw new Error("È l'unica versione: elimina il brano")
-    await revocaLinkVersioni(new Set([n]))
-    await Dbx.elimina(v.path)
-    await Dbx.elimina(v.leggero)
+    await eliminaFile(v)
     Archivio.cambia(l => {
       l.commenti = l.commenti.filter(m => m.versione_id !== n)
       l.versioni = l.versioni.filter(x => x.id !== n)
@@ -794,8 +823,8 @@ async function collegaAudioDropbox(vid, file, progresso) {
   const v = trova('versioni', vid), b = trova('brani', v.brano_id), p = trova('progetti', b.progetto_id)
   const { blob, ext } = await preparaAudio(file)
   const m = await Dbx.carica(`${cartellaBrano(p.titolo, b.titolo)}/${pulisci(v.etichetta || 'V1')}.${ext}`, blob, { progresso })
-  if (v.path) { await revocaLinkVersioni(new Set([vid])); await Dbx.elimina(v.path) }
-  await Dbx.elimina(v.leggero)
+  // il file vecchio non si riesce a togliere: si annulla anche quello nuovo, così niente resta a metà
+  try { await eliminaFile(v) } catch (e) { await Dbx.elimina(m.path_display); throw e }
   Archivio.cambia(l => {
     const x = l.versioni.find(y => y.id === vid)
     if (x) Object.assign(x, { path: m.path_display, nome_file: file.name, dimensione: blob.size, picchi: null, link: null, link_url: null,
@@ -834,7 +863,7 @@ async function togliCopieAscolto() {
   try { await Dbx.rpc('files/delete_v2', { path: '/.bounces/ascolto' }) }
   catch (e) { if (e.stato !== 409 || !/not_found/.test(e.message)) return console.warn('togli copie', e) }
   const link = L().versioni.filter(v => v.link_l_url).map(v => v.link_l_url)
-  for (const u of link) await Dbx.revoca(u)
+  try { for (const u of link) await Dbx.revoca(u) } catch (e) { return console.warn('togli copie', e) }  // si riprova alla prossima apertura
   if (L().versioni.some(v => 'leggero' in v || 'link_l' in v))
     Archivio.cambia(l => { for (const v of l.versioni) for (const k of ['leggero', 'leggero_dim', 'link_l', 'link_l_url']) delete v[k] })
   memo.set('bounces-ascolto-tolto', '1')
@@ -884,7 +913,7 @@ async function vociScheda(brani, artista = b => b.artista || '') {
 
 async function aggiornaScheda(pid) {
   const l = L(), p = l.progetti.find(x => x.id === pid)
-  if (!p || !p.condivisione) return
+  if (!p || !p.condivisione || p.condivisione.spegnere) return
   const brani = l.brani.filter(b => b.progetto_id === pid).sort(ordinePer(p))
   const voci = await vociScheda(brani)
   if (p.cover && p.cover_di !== p.cover) {
@@ -916,6 +945,7 @@ async function aggiornaSchede() {
 
 // accende la condivisione (se non c'è) e restituisce il link d'ascolto, sempre lo stesso
 async function attivaCondivisione(pid) {
+  if ((trova('progetti', pid).condivisione || {}).spegnere) await revocaCondivisione(pid)  // prima si finisce di spegnere il link vecchio
   if (!trova('progetti', pid).condivisione) {
     const path = `${CONDIVISI}/${nuovoId()}.json`
     Archivio.cambia(l => { const x = l.progetti.find(y => y.id === pid); if (x && !x.condivisione) x.condivisione = { path, impronta: null } })
@@ -948,26 +978,81 @@ async function linkCorto(r, k, a) {
   } catch (e) { console.warn('link corto', e); return lungo }
 }
 
-// spegne il link d'ascolto: la scheda e i link pubblici dei file smettono di funzionare
+// spegne il link d'ascolto: la scheda e i link pubblici dei file smettono di funzionare.
+// 29/12, sicurezza: la condivisione si toglie dalla libreria solo quando su Dropbox è tutto spento. Se qualcosa non riesce
+// (rete, limiti di Dropbox) resta segnata "spegnere": non si aggiorna più e pulisciLink() riprova da solo, anche alla prossima apertura
+const spegnendo = new Map()
+function spegni(id, r, tranne, bids, foto, togli) {
+  if (!spegnendo.has(id)) spegnendo.set(id, (async () => {
+    const c = r.c()
+    if (!c) return
+    if (!c.spegnere) r.muta(x => { x.spegnere = 1 })
+    if (aggiornandoSchede) await aggiornandoSchede.catch(() => {})  // una scheda in scrittura potrebbe creare link nuovi
+    let errore = null
+    const prova = async f => { try { await f() } catch (e) { errore ||= e; console.warn('spegni', e) } }
+    const ora = r.c() || c
+    // la scheda: spento il link o cancellato il file, non si legge più; se riesce una delle due cose basta
+    const scheda = await Promise.allSettled([Dbx.revoca(ora.url), Dbx.eliminaCerto(ora.path)])
+    if (scheda.every(x => x.status === 'rejected')) errore = scheda[0].reason
+    const inUso = vidsInUso(tranne), braniQui = bids()  // i brani che sono anche in un altro link restano ascoltabili lì
+    await prova(() => revocaLinkVersioni(new Set(L().versioni.filter(v => braniQui.has(v.brano_id) && !inUso.has(v.id)).map(v => v.id))))
+    await prova(() => Dbx.revoca(foto()))
+    if (errore) { riprovaLink(); throw new Error('Il link non è ancora spento del tutto: riprovo da solo, tieni aperta l’app con la rete') }
+    // il link corto, i commenti e gli ascolti sul server: in coda finché il server non conferma
+    const k = ora.diretto && ora.segreto ? await Ospiti.chiave(ora.diretto) : null
+    Archivio.cambia(l => {
+      if (k && !(l.link_spenti ||= []).some(x => x.k === k)) l.link_spenti.push({ k, segreto: ora.segreto })
+      togli(l)
+    })
+    await svuotaLinkSpenti()
+  })().finally(() => spegnendo.delete(id)))
+  return spegnendo.get(id)
+}
 async function revocaCondivisione(pid) {
-  const p = trova('progetti', pid), c = p.condivisione
-  if (!c) return
-  // spegne anche il link corto (il server all'indirizzo dei link ha il codice nuovo; stesso database)
-  if (c.diretto && c.segreto) await fetch(CORTI_API + 'link', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ k: await Ospiti.chiave(c.diretto), segreto: c.segreto, via: true }) }).catch(() => {})
-  if (COMMENTI_API && c.diretto && c.segreto) await Ospiti.chiama('link', { k: await Ospiti.chiave(c.diretto), segreto: c.segreto, via: true }).catch(() => {})
-  await Dbx.revoca(c.url)
-  const bids = new Set(L().brani.filter(b => b.progetto_id === pid).map(b => b.id))
-  const vids = new Set(L().versioni.filter(v => bids.has(v.brano_id)).map(v => v.id))
-  for (const v of vidsInUso({ pid })) vids.delete(v)  // i brani che sono anche nel link di un autore restano ascoltabili lì
-  await revocaLinkVersioni(vids)
-  await Dbx.revoca(p.cover_url)
-  await Dbx.elimina(c.path)
-  Archivio.cambia(l => {
-    const x = l.progetti.find(y => y.id === pid)
-    if (x) { delete x.condivisione; x.cover_link = x.cover_url = x.cover_di = null }
-    for (const v of l.versioni) if (vids.has(v.id)) v.link = v.link_url = v.link_l = v.link_l_url = null
-  })
+  if (!trova('progetti', pid).condivisione) return
+  return spegni('p' + pid, rifProgetto(pid), { pid }, () => new Set(L().brani.filter(b => b.progetto_id === pid).map(b => b.id)),
+    () => (L().progetti.find(x => x.id === pid) || {}).cover_url,
+    l => { const x = l.progetti.find(y => y.id === pid); if (x) { delete x.condivisione; x.cover_link = x.cover_url = x.cover_di = null } })
+}
+async function svuotaLinkSpenti() {
+  for (const { k, segreto } of [...(L().link_spenti || [])]) {
+    try {
+      const r = await fetch(CORTI_API + 'link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ k, segreto, via: true }) })
+      if (!r.ok && r.status !== 403) throw new Error('server ' + r.status)  // 403: quel link sul server non è nostro, niente da togliere
+      Ospiti.registrati.delete(k)
+      Archivio.cambia(l => { l.link_spenti = (l.link_spenti || []).filter(x => x.k !== k); if (!l.link_spenti.length) delete l.link_spenti }, false)
+    } catch (e) { console.warn('link spento sul server', e); riprovaLink() }
+  }
+}
+// finisce gli spegnimenti rimasti a metà e spegne i link dei brani che non stanno più in nessuna condivisione
+// (spostati in un altro progetto, o senza più il nome dell'autore)
+let timerLink = null, pulendoLink = false, attesaRiprova = 60000  // un minuto, poi sempre più di rado fino a mezz'ora
+function riprovaLink() { clearTimeout(timerLink); timerLink = setTimeout(() => { attesaRiprova = Math.min(attesaRiprova * 2, 1800000); pulisciLink() }, attesaRiprova) }
+async function pulisciLink() {
+  if (pulendoLink || !L()) return
+  const daFare = () => L().progetti.some(p => p.condivisione && p.condivisione.spegnere) || Object.values(L().autori_condivisi || {}).some(c => c.spegnere) ||
+    (L().link_spenti || []).length || orfani().size
+  const orfani = () => { const u = vidsInUso({}); return new Set(L().versioni.filter(v => v.link_url && !u.has(v.id)).map(v => v.id)) }
+  if (!daFare()) return
+  if (Archivio.senzaRete) return riprovaLink()
+  pulendoLink = true
+  try {
+    // si decide sulla libreria più nuova: un altro dispositivo potrebbe aver appena condiviso quel brano
+    if (Archivio.pendenti.length) await Archivio.salva()
+    if (Archivio.salvando) await Archivio.salvando.catch(() => {})
+    if (Archivio.pendenti.length || Archivio.senzaRete) return riprovaLink()
+    if ((await Dbx.rpc('files/get_metadata', { path: LIBRERIA })).rev !== Archivio.rev) {
+      await Archivio.apri()
+      for (const op of Archivio.pendenti) op(L())  // modifiche fatte mentre si leggeva
+    }
+    if (Archivio.senzaRete) return riprovaLink()
+    for (const p of L().progetti.filter(x => x.condivisione && x.condivisione.spegnere)) await revocaCondivisione(p.id).catch(() => {})
+    for (const [k, c] of Object.entries(L().autori_condivisi || {})) if (c.spegnere) await revocaCondivisioneAutore(k).catch(() => {})
+    const o = orfani()
+    if (o.size) await revocaLinkVersioni(o)
+    if ((L().link_spenti || []).length) await svuotaLinkSpenti()
+  } catch (e) { console.warn('pulisci link', e); riprovaLink() }
+  finally { pulendoLink = false }
 }
 
 // --- link d'ascolto di un AUTORE (15/12, Matteo: "mando a Calderoni la sua cartella autore") ---
@@ -981,7 +1066,7 @@ function cambiaAutoreC(chiave, f) { Archivio.cambia(l => { const x = (l.autori_c
 
 async function aggiornaSchedaAutore(chiave) {
   const l = L(), c = (l.autori_condivisi || {})[chiave]
-  if (!c) return
+  if (!c || c.spegnere) return
   const perP = new Map(l.progetti.map(p => [p.id, p]))
   const voci = await vociScheda(braniAutore(l, chiave), b => { const p = perP.get(b.progetto_id); return b.artista || (p && (p.artista || p.titolo)) || '' })
   const foto = (l.foto_autori || {})[chiave]
@@ -998,6 +1083,7 @@ async function aggiornaSchedaAutore(chiave) {
   cambiaAutoreC(chiave, x => { x.impronta = imp })
 }
 async function attivaCondivisioneAutore(chiave, nome) {
+  if (((L().autori_condivisi || {})[chiave] || {}).spegnere) await revocaCondivisioneAutore(chiave)
   if (!(L().autori_condivisi || {})[chiave]) {
     const path = `${CONDIVISI}/${nuovoId()}.json`
     Archivio.cambia(l => { (l.autori_condivisi ||= {}); if (!l.autori_condivisi[chiave]) l.autori_condivisi[chiave] = { nome, path, impronta: null } })
@@ -1013,37 +1099,23 @@ async function attivaCondivisioneAutore(chiave, nome) {
   return linkCorto(rifAutore(chiave), k, await comprimi(JSON.stringify({ m: c.diretto })))
 }
 async function revocaCondivisioneAutore(chiave) {
-  const c = (L().autori_condivisi || {})[chiave]
-  if (!c) return
-  // spegne anche il link corto (il server all'indirizzo dei link ha il codice nuovo; stesso database)
-  if (c.diretto && c.segreto) await fetch(CORTI_API + 'link', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ k: await Ospiti.chiave(c.diretto), segreto: c.segreto, via: true }) }).catch(() => {})
-  if (COMMENTI_API && c.diretto && c.segreto) await Ospiti.chiama('link', { k: await Ospiti.chiave(c.diretto), segreto: c.segreto, via: true }).catch(() => {})
-  await Dbx.revoca(c.url)
-  const bids = new Set(braniAutore(L(), chiave).map(b => b.id))
-  const vids = new Set(L().versioni.filter(v => bids.has(v.brano_id)).map(v => v.id))
-  for (const v of vidsInUso({ autore: chiave })) vids.delete(v)
-  await revocaLinkVersioni(vids)
-  await Dbx.revoca(c.foto_url)
-  await Dbx.elimina(c.path).catch(() => {})
-  Archivio.cambia(l => {
-    if (l.autori_condivisi) delete l.autori_condivisi[chiave]
-    for (const v of l.versioni) if (vids.has(v.id)) v.link = v.link_url = v.link_l = v.link_l_url = null
-  })
+  if (!(L().autori_condivisi || {})[chiave]) return
+  return spegni('a' + chiave, rifAutore(chiave), { autore: chiave }, () => new Set(braniAutore(L(), chiave).map(b => b.id)),
+    () => ((L().autori_condivisi || {})[chiave] || {}).foto_url, l => { if (l.autori_condivisi) delete l.autori_condivisi[chiave] })
 }
 // le versioni che restano in un altro link d'ascolto (progetto o autore), tolto quello che si sta spegnendo
 function vidsInUso(tranne) {
   const l = L(), bids = new Set()
-  for (const p of l.progetti) if (p.condivisione && p.id !== tranne.pid) for (const b of l.brani) if (b.progetto_id === p.id) bids.add(b.id)
-  for (const k of Object.keys(l.autori_condivisi || {})) if (k !== tranne.autore) for (const b of braniAutore(l, k)) bids.add(b.id)
+  for (const p of l.progetti) if (p.condivisione && !p.condivisione.spegnere && p.id !== tranne.pid) for (const b of l.brani) if (b.progetto_id === p.id) bids.add(b.id)
+  for (const [k, c] of Object.entries(l.autori_condivisi || {})) if (!c.spegnere && k !== tranne.autore) for (const b of braniAutore(l, k)) bids.add(b.id)
   return new Set(l.versioni.filter(v => bids.has(v.brano_id)).map(v => v.id))
 }
 // tutte le condivisioni (progetti e autori) per i commenti e gli ascolti degli ospiti: c() la legge sempre fresca
 const rifProgetto = pid => ({ nome: (trova('progetti', pid) || {}).titolo, c: () => (L().progetti.find(x => x.id === pid) || {}).condivisione,
   muta: f => Archivio.cambia(l => { const x = l.progetti.find(y => y.id === pid); if (x && x.condivisione) f(x.condivisione) }) })
 const rifAutore = k => ({ nome: k, autore: k, c: () => (L().autori_condivisi || {})[k], muta: f => cambiaAutoreC(k, f) })
-const tutteCondivisioni = () => !L() ? [] : [...L().progetti.filter(x => x.condivisione && x.condivisione.diretto).map(p => rifProgetto(p.id)),
-  ...Object.entries(L().autori_condivisi || {}).filter(([, c]) => c.diretto).map(([k]) => rifAutore(k))]
+const tutteCondivisioni = () => !L() ? [] : [...L().progetti.filter(x => x.condivisione && x.condivisione.diretto && !x.condivisione.spegnere).map(p => rifProgetto(p.id)),
+  ...Object.entries(L().autori_condivisi || {}).filter(([, c]) => c.diretto && !c.spegnere).map(([k]) => rifAutore(k))]
 
 // --- i dati nell'indirizzo del link d'ascolto viaggiano compressi ---
 const CHIAVE_OK = /^[A-Za-z0-9_-]{8,4000}$/  // chiave di un link d'ascolto (base64url)
@@ -1054,6 +1126,23 @@ async function comprimi(testo) {
 async function decomprimi(b) {
   const bin = Uint8Array.from(atob(b.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))
   return new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()
+}
+
+// "Scollega" (29/12, sicurezza): dal dispositivo spariscono anche brani offline, copia della libreria, copertine e colori.
+// Restano lingua, tema, impostazioni e quello che è di chi ascolta dai link (elenco, nome, chiavi dei suoi commenti)
+async function scollegaDispositivo() {
+  const salva = async () => { if (Archivio.salvando) await Archivio.salvando.catch(() => {}); if (Archivio.pendenti.length) await Archivio.salva() }
+  if (Archivio.pendenti.length) await Promise.race([salva(), new Promise(ok => setTimeout(ok, 8000))])
+  if (Archivio.pendenti.length && !confirm('Le ultime modifiche non sono ancora salvate su Dropbox. Scollegando adesso si perdono: continuo?')) return false
+  clearTimeout(Archivio.timer); clearTimeout(Archivio.timerSchede); clearTimeout(timerLink)
+  Archivio.pendenti = []
+  await Dbx.esci()
+  Off.salvaLib = () => {}  // niente nuove copie mentre si pulisce
+  Archivio.lib = null
+  if ('caches' in window) for (const n of ['bounces-offline', 'inplace-mini', 'inplace-foto-condivise']) await caches.delete(n).catch(() => {})
+  for (const k of ['bounces-offline-sel', 'bounces-ascolto-tolto', 'inplace-adattivo', 'inplace-adattivo-ora', 'inplace-adattivo-colori', 'inplace-foto-controllate', 'inplace-ordine-autori']) memo.set(k, null)
+  try { sessionStorage.removeItem('bounces-verifier') } catch {}
+  return true
 }
 
 // --- commenti di chi ascolta da un link (gli artisti), sul server Cloudflare ---

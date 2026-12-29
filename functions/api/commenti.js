@@ -1,4 +1,4 @@
-import {json, fail, sha, rand, limited, readBody, link, pulisci, K_RE, MAX_TESTO, MAX_NOME, MAX_PER_LINK, offensivo} from "../_lib.js";
+import {json, fail, sha, rand, limited, readBody, link, pulisci, K_RE, MAX_TESTO, MAX_NOME, MAX_PER_LINK, MAX_PER_LINK_ORA, offensivo} from "../_lib.js";
 
 // GET /api/commenti?k=...  → {commenti: [{id, v, s, t, n, c}]} (tutti quelli del link, dal più vecchio)
 export async function onRequestGet({request, env}){
@@ -20,8 +20,9 @@ export async function onRequestPost({request, env}){
   if(await limited(db, request, "scrivi", 120)) return fail("RATE", 429);
   if(offensivo(n + " " + t)) return fail("PAROLE", 422);  // filtro dei commenti (App Store 1.2)
   if(!await link(db, k)) return fail("NO_LINK", 404);
-  const quanti = await db.prepare("SELECT COUNT(*) AS n FROM commenti WHERE k = ?").bind(k).first();
+  const quanti = await db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(creato > ?), 0) AS ora FROM commenti WHERE k = ?").bind(Math.floor(Date.now() / 1000) - 3600, k).first();
   if((quanti?.n || 0) >= MAX_PER_LINK) return fail("FULL", 409);
+  if((quanti?.ora || 0) >= MAX_PER_LINK_ORA) return fail("RATE", 429);
   const chiave = rand(18), creato = Math.floor(Date.now() / 1000);
   const r = await db.prepare("INSERT INTO commenti(k, v, s, t, n, chiave, creato) VALUES(?, ?, ?, ?, ?, ?, ?) RETURNING id")
     .bind(k, v, s == null ? null : Math.round(s * 10) / 10, t, n, await sha("c:" + chiave), creato).first();

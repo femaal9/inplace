@@ -14,6 +14,7 @@ export const offensivo = s => RE_VIETATE.test(String(s || '').toLowerCase().norm
   .replace(/[013457@$]/g, c => ({0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', $: 's'})[c]));
 export const MAX_NOME = 40;
 export const MAX_PER_LINK = 3000;
+export const MAX_PER_LINK_ORA = 200;  // da tutti insieme: uno solo non può riempire un link in un colpo (29/12)
 export const K_RE = /^[0-9a-f]{64}$/;
 export const SEGRETO_RE = /^[A-Za-z0-9_-]{20,100}$/;
 
@@ -22,8 +23,12 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS commenti(id INTEGER PRIMARY KEY AUTOINCREMENT, k TEXT NOT NULL, v INTEGER NOT NULL, s REAL, t TEXT NOT NULL, n TEXT NOT NULL, chiave TEXT NOT NULL, creato INTEGER NOT NULL)",
   "CREATE INDEX IF NOT EXISTS commenti_k ON commenti(k, id)",
   "CREATE TABLE IF NOT EXISTS hits(key TEXT PRIMARY KEY, n INTEGER NOT NULL, hour INTEGER NOT NULL)",
+  // 29/12: senza indici le pulizie qui sotto leggevano tutte le tabelle a ogni richiesta
+  "CREATE INDEX IF NOT EXISTS commenti_creato ON commenti(creato)",
+  "CREATE INDEX IF NOT EXISTS hits_hour ON hits(hour)",
   // ascolti dai link (15/12): solo totali anonimi per brano (versione) del link. Niente su chi ascolta, niente sul suo dispositivo
   "CREATE TABLE IF NOT EXISTS ascolti(k TEXT NOT NULL, v INTEGER NOT NULL, volte INTEGER NOT NULL, fino REAL NOT NULL, sec REAL NOT NULL, ultimo INTEGER NOT NULL, PRIMARY KEY(k, v))",
+  "CREATE INDEX IF NOT EXISTS ascolti_ultimo ON ascolti(ultimo)",
   // link corti (19/12, Matteo: anteprima con il nome del progetto su WhatsApp, e che apra l'app): c = codice nel link
   // inplaceapp.pages.dev/l/c, a = i dati del link lungo (?a=...), l = lingua del produttore per l'anteprima
   "CREATE TABLE IF NOT EXISTS corti(c TEXT PRIMARY KEY, k TEXT NOT NULL UNIQUE, a TEXT NOT NULL, l TEXT NOT NULL, creato INTEGER NOT NULL)",
@@ -81,9 +86,19 @@ export async function proprietario(db, k, segreto){
 export const SCADENZA_COMMENTI = 365 * 24 * 3600;
 
 // limite di richieste per rete e per ora; vero = troppe
+// IPv6: conta la rete (/64), non il singolo indirizzo, che chi abusa può cambiare a ogni richiesta (29/12)
+export function rete(ip){
+  if(!ip || !ip.includes(":") || ip.includes(".")) return ip || "?";
+  const [a, b] = ip.toLowerCase().split("::"), sx = a ? a.split(":") : [], dx = b ? b.split(":") : [];
+  const g = b === undefined ? sx : [...sx, ...Array(Math.max(0, 8 - sx.length - dx.length)).fill("0"), ...dx];
+  return g.slice(0, 4).map(x => x.replace(/^0+(?=.)/, "")).join(":") + "::/64";
+}
 export async function limited(db, request, action, max){
   const hour = Math.floor(Date.now() / 3600000);
-  const key = await sha(`${action}:${request.headers.get("CF-Connecting-IP") || "?"}:${hour}`);
+  const key = await sha(`${action}:${rete(request.headers.get("CF-Connecting-IP"))}:${hour}`);
+  // già oltre il limite: si risponde senza scrivere niente nel database
+  const gia = await db.prepare("SELECT n FROM hits WHERE key = ?").bind(key).first();
+  if((gia?.n || 0) > max) return true;
   const row = await db.prepare("INSERT INTO hits(key, n, hour) VALUES(?, 1, ?) ON CONFLICT(key) DO UPDATE SET n = n + 1 RETURNING n")
     .bind(key, hour).first();
   // pulizia sempre, non a caso (check legale 10/12): impronte IP più vecchie di un'ora, commenti più vecchi di 12 mesi
@@ -111,6 +126,16 @@ export async function schedaDi(a){
   }catch{ return null; }
 }
 export const soloDropbox = u => { try{ const x = new URL(u); return x.protocol === "https:" && x.hostname === "dl.dropboxusercontent.com"; }catch{ return false; } };
+// la versione v sta davvero nella scheda del link k? Serve solo quando un link ha già tantissime righe (vedi ascolto.js)
+export async function nellaScheda(db, k, v){
+  const r = await db.prepare("SELECT a FROM corti WHERE k = ?").bind(k).first(), m = r && await schedaDi(r.a);
+  if(!m) return false;
+  try{
+    const x = await fetch(m, {cf: {cacheTtl: 60, cacheEverything: true}});
+    const d = x.ok ? await x.json() : null;
+    return !!d && Array.isArray(d.b) && d.b.some(b => Array.isArray(b) && b[9] === v);
+  }catch{ return false; }
+}
 export function codice(){
   const az = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789", b = crypto.getRandomValues(new Uint8Array(7));
   return Array.from(b, x => az[x % az.length]).join("");

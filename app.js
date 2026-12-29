@@ -197,7 +197,8 @@ const urlCover = (p, grande = false) => {
   if (m !== undefined) return m
   return Archivio.senzaRete ? null : Dbx.linkSubito(p.cover, ridisegnaPresto)
 }
-const coverStile = (p, grande = false) => { const u = urlCover(p, grande); return u ? `style="background-image:url('${esc(u)}')"` : '' }
+const cssUrl = u => esc(String(u).replace(/['"()\\\s]/g, x => '%' + x.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')))
+const coverStile = (p, grande = false) => { const u = urlCover(p, grande); return u ? `style="background-image:url('${cssUrl(u)}')"` : '' }
 const coverClasse = p => p && p.cover ? 'cover' : `cover sf-${Math.min(10, Math.max(1, parseInt(p && p.sfondo) || 1))}`
 const coverHtml = (p, extra = '', grande = /sc-cover|pn-cover/.test(extra)) => `<div class="${coverClasse(p)} ${extra}" ${coverStile(p, grande)}></div>`
 // copertina di un progetto condiviso da un altro produttore: la sua foto (link Dropbox, controllato) o la sfumatura
@@ -239,13 +240,13 @@ const FotoCondivise = {
   // all'avvio: tutte quelle dei condivisi pronte in memoria prima di disegnare (dal telefono ci vogliono pochi ms)
   async prepara(lista) { await Promise.all(lista.filter(Boolean).map(u => this.carica(u, false).catch(() => {}))) },
 }
-const coverCondiviso = c => { const u = FotoCondivise.get(soloDropbox(c.cover)), t = c.autore ? ' tonda' : ''; return u ? `<div class="cover${t}" style="background-image:url('${esc(u)}')"></div>` : `<div class="cover${t} sf-${Math.min(10, Math.max(1, parseInt(c.sfondo) || 1))}"></div>` }
+const coverCondiviso = c => { const u = FotoCondivise.get(soloDropbox(c.cover)), t = c.autore ? ' tonda' : ''; return u ? `<div class="cover${t}" style="background-image:url('${cssUrl(u)}')"></div>` : `<div class="cover${t} sf-${Math.min(10, Math.max(1, parseInt(c.sfondo) || 1))}"></div>` }
 const iniziali = nome => nome.split(/\s+/).map(x => x[0]).join('').slice(0, 2)
 // con la foto dell'autore se c'è (25/10), altrimenti le iniziali sul suo colore
 const urlFotoAutore = a => { const p = S.lib && S.lib.foto_autori && S.lib.foto_autori[a.chiave]; return p && !Archivio.senzaRete ? Dbx.linkSubito(p, ridisegnaPresto) : null }
 const avatarHtml = (a, extra = '') => {
   const u = urlFotoAutore(a)
-  return `<div class="avatar ${u ? 'foto' : ''} ${extra}" style="background-color:${coloreTesto(a.chiave)}${u ? `;background-image:url('${u}')` : ''}">${u ? '' : esc(iniziali(a.nome))}${extra ? '<span class="cambia">Scegli foto</span>' : ''}</div>`
+  return `<div class="avatar ${u ? 'foto' : ''} ${extra}" style="background-color:${coloreTesto(a.chiave)}${u ? `;background-image:url('${cssUrl(u)}')` : ''}">${u ? '' : esc(iniziali(a.nome))}${extra ? '<span class="cambia">Scegli foto</span>' : ''}</div>`
 }
 
 // --- titoli: nome, interprete, etichetta (DEMO V2...) e autori ---
@@ -547,7 +548,8 @@ function pagAscoltatore() {
 // i dati di un link d'ascolto: {t: titolo, a: artista, s: sfondo, c: cover, b: [[titolo, url, durata, tonalità, bpm], ...]}
 // SICUREZZA (10/12): il link può arrivare da chiunque, quindi ogni campo si controlla prima di usarlo.
 // Indirizzi solo da Dropbox (dl.dropboxusercontent.com), stati solo dall'elenco, numeri solo numeri, testi solo testo
-const soloDropbox = u => typeof u === 'string' && u.length < 2000 && /^https:\/\/dl\.dropboxusercontent\.com\/[^\s"\\<>`]*$/.test(u) ? u : null
+const soloDropbox = u => typeof u === 'string' && u.length < 2000 && /^https:\/\/dl\.dropboxusercontent\.com\/[^\s"\\<>`]*$/.test(u)
+  ? u.replace(/['();]/g, x => '%' + x.charCodeAt(0).toString(16).toUpperCase()) : null  // 29/12, sicurezza: così non può uscire da url('…') e aggiungere stili
 const testo = (v, max = 300) => typeof v === 'string' ? v.slice(0, max) : (typeof v === 'number' ? String(v) : '')
 const numero = v => { const n = +v; return Number.isFinite(n) && n >= 0 ? n : null }
 const STATI_OSPITE = ['DEMO', 'PROD', 'REC', 'PREMIX', 'MIX', 'MASTER']
@@ -3045,8 +3047,7 @@ document.addEventListener('click', async e => {
       }
       case 'revoca':
         if (!confirm('Interrompere la condivisione? Il link d’ascolto smette di funzionare per tutti quelli a cui l’hai mandato.')) return
-        await revocaCondivisione(pid)
-        avviso('Condivisione interrotta')
+        try { await revocaCondivisione(pid); avviso('Condivisione interrotta') } catch (e) { sbaglio(e) }
         return ricarica()
       case 'copia-link':
         // 21/12, Matteo: nell'app per Mac "Copia link" non metteva niente negli appunti (navigator.clipboard nella
@@ -3069,8 +3070,8 @@ document.addEventListener('click', async e => {
       case 'scarica': return scaricaVersione(vid)
       case 'importa': return importaInediti()
       case 'esci':
-        if (!confirm('Scollegare Dropbox da questo dispositivo? I tuoi file restano dove sono.')) return
-        await Dbx.esci()
+        if (!confirm('Scollegare Dropbox? I tuoi file restano su Dropbox. Da questo dispositivo si tolgono i brani scaricati e la copia della libreria.')) return
+        if (!await scollegaDispositivo()) return
         location.hash = '#/'
         location.reload()
         return
@@ -3855,8 +3856,8 @@ async function impostazioni() {
     if (e.target.closest('[data-carica-tema]')) { if (await scegliFileTema()) disegna(); return }
     // sul telefono il menu dell'account non c'è: si scollega da qui (QA 12/12)
     if (e.target.closest('[data-esci]')) {
-      if (!confirm('Scollegare Dropbox da questo dispositivo? I tuoi file restano dove sono.')) return
-      await Dbx.esci(); location.hash = '#/'; location.reload(); return
+      if (!confirm('Scollegare Dropbox? I tuoi file restano su Dropbox. Da questo dispositivo si tolgono i brani scaricati e la copia della libreria.')) return
+      if (!await scollegaDispositivo()) return; location.hash = '#/'; location.reload(); return
     }
     if (e.target.closest('[data-togli-tutto]')) {
       if (!confirm('Togliere tutti i brani scaricati da questo dispositivo? Restano su Dropbox.')) return
@@ -4003,7 +4004,7 @@ window.addEventListener('beforeunload', e => {
     Off.sincronizza()
     Mini.anticipa(S.lib.progetti.slice().sort((a, b) => (b.modificato || 0) - (a.modificato || 0)))
     togliCopieAscolto()
-    aggiornaSchede().then(commentiArtisti)  // i link già mandati prendono subito le novità della scheda (es. la V, 19/11)
+    aggiornaSchede().then(pulisciLink).then(commentiArtisti)  // i link già mandati prendono subito le novità della scheda (es. la V, 19/11)
   }
 })()
 
