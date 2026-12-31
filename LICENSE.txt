@@ -1,0 +1,46 @@
+InPlace
+Copyright (c) 2026 Matteo Milita. Tutti i diritti riservati. / All rights reserved.
+
+================================================================
+ITALIANO
+================================================================
+Questo software (l'applicazione "InPlace", il suo codice sorgente, la sua
+interfaccia, la sua grafica e i suoi testi) e' proprietario e protetto dal
+diritto d'autore. Ne e' titolare esclusivo Matteo Milita.
+
+Non e' concessa alcuna licenza d'uso del codice. In particolare sono VIETATI,
+senza il permesso scritto del titolare:
+  - la copia, totale o parziale, del codice sorgente;
+  - la riproduzione, la modifica e la creazione di opere derivate;
+  - la distribuzione, la ripubblicazione o la rivendita;
+  - il reverse engineering, la decompilazione e il disassemblaggio,
+    salvo nei limiti inderogabili previsti dalla legge.
+
+L'uso dell'applicazione come servizio, tramite i canali ufficiali resi
+disponibili dal titolare, non trasferisce alcun diritto sul codice.
+
+Le librerie di terzi incluse restano soggette alle rispettive licenze,
+riportate nella cartella LICENSES/.
+
+================================================================
+ENGLISH
+================================================================
+This software (the "InPlace" application, its source code, interface, design
+and texts) is proprietary and protected by copyright. Matteo Milita is its sole
+owner.
+
+No license to use the code is granted. The following are PROHIBITED without the
+owner's written permission:
+  - copying the source code, in whole or in part;
+  - reproducing, modifying or creating derivative works;
+  - distributing, republishing or reselling;
+  - reverse engineering, decompiling or disassembling, except to the extent
+    that such a restriction cannot be excluded under applicable law.
+
+Using the application as a service, through the official channels made available
+by the owner, grants no rights over the code.
+
+Bundled third-party libraries remain subject to their own licenses, listed in
+the LICENSES/ folder.
+
+Per i permessi / For permissions: InPlace — Matteo Milita.
